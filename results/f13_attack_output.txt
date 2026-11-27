@@ -1,0 +1,17 @@
+=== F1.3 ENUMERATION ATTACK ON AGGREGATE COMMITMENT ===
+construction: C_Q = H(D_Q, c_E, c_D, c_R, B, version)
+public inputs used: C_Q, version, D_Q (fixed domain constant)
+C_Q (public)  = 0xeb92f416b3e31de2b6dcfa396ea5626f8fe341321643f36add2be48a8164c300
+version (public) = 1
+ground-truth aggregate (private, for cross-check only): c_E=1 c_D=0 c_R=0 B=30
+RECOVERED aggregate: c_E=1 c_D=0 c_R=0 B=30
+cross-check: recovered == real aggregate: YES
+enumeration attempts = 29220
+enumeration upper bound = 17^3 * 101 = 496213
+elapsed_ms = 2913
+policy-pruned attempts = 29220 (bound 33 * 17 * 101 = 56661)
+policy-pruned elapsed_ms = 2932
+VERDICT: aggregate values are NOT hidden under the current construction.
+This attack requires NO Poseidon collision and NO Halo2 proof break.
+It only evaluates the public hash on candidate inputs using public C_Q/version.
+=== END ===

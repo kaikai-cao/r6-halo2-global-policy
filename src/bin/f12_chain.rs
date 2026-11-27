@@ -94,8 +94,7 @@ fn main() {
                 s.step
             );
             assert_eq!(
-                w.version_old,
-                *pv,
+                w.version_old, *pv,
                 "chain step {}: version_old must equal previous version_new",
                 s.step
             );

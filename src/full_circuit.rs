@@ -1736,3 +1736,62 @@ mod soundness_tests {
         assert_rejected("U64-range", &w, original_instance, None);
     }
 }
+
+/// F1.3 Stage B: circuit-level policy counterexamples. Unlike the Oracle-level
+/// f12_a2_policy_boundaries test, these run MockProver on a FullWitness that
+/// deliberately violates Phi while keeping every recomputed public input
+/// self-consistent (C_event, record commitments, roots and instance are all
+/// derived from the tampered witness by FullWitness methods).
+#[cfg(test)]
+mod policy_circuit_tests {
+    use super::*;
+    use crate::full_circuit::test_helpers::{mock_result, register_witness};
+    use crate::model::ACTION_DELETE;
+
+    fn expect_rejected(label: &str, w: &FullWitness, needle: &str) {
+        let instance = w.instance(); // recompute all public inputs from the attack witness
+        let err = match mock_result(w, instance) {
+            Ok(()) => panic!("{}: circuit ACCEPTED a policy-violating witness", label),
+            Err(e) => e,
+        };
+        let msg = format!("{:?}", err);
+        println!(
+            "{} MockProver rejection (needle='{}'): {}",
+            label, needle, msg
+        );
+        assert!(
+            msg.to_ascii_lowercase()
+                .contains(&needle.to_ascii_lowercase()),
+            "{} rejection must hit the expected constraint ({}); got: {}",
+            label,
+            needle,
+            msg
+        );
+    }
+
+    #[test]
+    fn f13_policy_cross_issuer_export_delete_conflict_rejected_by_circuit() {
+        let mut w = register_witness();
+        // Old state already has issuer 10's ACTIVE EXPORT: c_e_old = 1, c_d_old = 0.
+        assert_eq!((w.c_e_old, w.c_d_old), (1, 0));
+        // Adversary: a different issuer registers DELETE. The arithmetic gate
+        // forces c_e_new = 1 and c_d_new = 1; only the policy gate
+        // "policy c_e*c_d=0" can reject this self-consistent witness.
+        w.action = ACTION_DELETE;
+        w.c_e_new = 1;
+        w.c_d_new = 1;
+        expect_rejected("EXPORT+DELETE", &w, "policy");
+    }
+
+    #[test]
+    fn f13_policy_budget_overflow_rejected_by_circuit() {
+        let mut w = register_witness();
+        // Old budget 30 + new REGISTER budget 80 = 110 > BUDGET_MAX (100).
+        // The arithmetic gate is satisfied (110 - 30 - 80 = 0); the circuit's
+        // 0..=100 range lookup rejects b_new = 110.
+        assert_eq!(w.b_old, 30);
+        w.budget = 80;
+        w.b_new = 110;
+        expect_rejected("BUDGET>100", &w, "lookup");
+    }
+}

@@ -1,0 +1,16 @@
+﻿category,item,result,evidence
+format,cargo fmt --check,PASS exit 0,results/f14_fmt_check.txt + f14_fmt_check_exit_code.txt
+full_regression_debug,cargo test -- --nocapture,PASS 68/68 exit 0 466.60s,results/f14_test_output.txt + f14_test_exit_code.txt
+full_regression_release,cargo test --release -- --nocapture,PASS 68/68 exit 0 61.86s,results/f14_release_test_output.txt
+privacy_attack_retest,f14_enum_attack,PASS - old enumeration recovered nothing,results/f14_attack_output.txt + f14_attack_exit_code.txt
+lifecycle_same_value_diff_rho,f14_same_aggregate_different_blinding_commitments_differ,PASS,results/f14_test_output.txt
+lifecycle_transition_separation,f14_transition_separates_old_and_new_blinding,PASS,results/f14_test_output.txt
+lifecycle_rebuild_reuse,f14_rebuild_reuses_persisted_blinding,PASS,results/f14_test_output.txt
+lifecycle_privacy,f14_blinding_not_in_public_instance_but_version_is,PASS,results/f14_test_output.txt
+circuit_wrong_blinding,f14_wrong_old_blinding_rejected_by_circuit,PASS,results/f14_test_output.txt
+circuit_wrong_blinding,f14_wrong_new_blinding_rejected_by_circuit,PASS,results/f14_test_output.txt
+preserved_f1_3_policy,f13_policy_cross_issuer_export_delete_conflict_rejected_by_circuit,PASS,results/f14_test_output.txt
+preserved_f1_3_policy,f13_policy_budget_overflow_rejected_by_circuit,PASS,results/f14_test_output.txt
+incremental_consistency,f12 21-step sequence,PASS 21/21 all_ok,results/f12_sequence_results.csv
+real_proof_chain,f12_chain 4 steps + standalone revoke,PASS 4/4 VERIFY_OK proof=9792B,results/f12_chain_output.txt
+initial_debug_failure,2 legacy fixtures with repeated witness construction,FIXED with test-only fixed blinding then re-run PASS,results/f14_test_output.txt

@@ -39,7 +39,7 @@ pub fn outer_tree_of(oracle: &Oracle) -> SparseMerkleTree {
     let mut t = SparseMerkleTree::new(OUTER_DEPTH);
     for agent in oracle.agents.values() {
         let inner = inner_tree_of(agent);
-        let cq = agent.aggregate.commitment(F::from(agent.version));
+        let cq = agent.aggregate.commitment(agent.aggregate_blinding);
         t.set(t.index_of(&agent.tag), outer_agent_leaf(inner.root(), cq));
     }
     t
@@ -72,10 +72,17 @@ pub fn apply_event(oracle: &mut Oracle, event: &RegistryEvent) {
 
 /// Build the FullWitness for one transition applied to `before`.
 ///
-/// `before` must already contain the target Agent; the very first registration
-/// that creates an Agent (Genesis) is a host-side initialization and is NOT
-/// represented by this function (the circuit updates an existing Agent leaf).
-pub fn build_witness_for_step(before: &Oracle, event: &RegistryEvent) -> FullWitness {
+/// `before` must already contain the target Agent; `after` must be the Oracle
+/// obtained by applying `event` to `before` exactly once. Both snapshots are
+/// required because each accepted transition persists a fresh aggregate
+/// blinding: the old blinding comes from `before`, the new one from `after`.
+/// Genesis (first registration creating an Agent) is host-side initialization
+/// and is NOT represented here (the circuit updates an existing Agent leaf).
+pub fn build_witness_for_step(
+    before: &Oracle,
+    after: &Oracle,
+    event: &RegistryEvent,
+) -> FullWitness {
     let tag = event.tag;
     let st0 = before.agent(&tag).expect("target agent must already exist");
 
@@ -96,9 +103,9 @@ pub fn build_witness_for_step(before: &Oracle, event: &RegistryEvent) -> FullWit
         }
     };
 
-    let mut after = before.clone();
-    apply_event(&mut after, event);
-    let st1 = after.agent(&tag).unwrap();
+    let st1 = after
+        .agent(&tag)
+        .expect("after state must contain target agent");
 
     FullWitness {
         kind,
@@ -118,6 +125,8 @@ pub fn build_witness_for_step(before: &Oracle, event: &RegistryEvent) -> FullWit
         b_new: st1.aggregate.b,
         version_old: st0.version,
         version_new: st1.version,
+        r_q_old: st0.aggregate_blinding,
+        r_q_new: st1.aggregate_blinding,
         record_epoch_old,
         record_epoch_new: st1.version,
         inner_path,
@@ -291,10 +300,9 @@ pub fn build_f12_sequence() -> Vec<SeqStep> {
         let agent = oracle.agent(&tag_f).unwrap();
         let epoch = agent.version;
         let event = mk_event(kind, id, issuer, TAG, 5, epoch);
-        let witness = build_witness_for_step(&oracle, &event);
-
         let before = oracle.clone();
         apply_event(&mut oracle, &event);
+        let witness = build_witness_for_step(&before, &oracle, &event);
         let after_state = oracle.agent(&tag_f).unwrap();
         let agg = after_state.aggregate;
         let recompute = oracle.recompute_aggregate(&tag_f);
@@ -509,9 +517,9 @@ mod correctness_tests {
                     let id = round * 10 + j as u64 + 2;
                     let epoch = o.agent(&F::from(t)).unwrap().version;
                     let e = reg_event(id, 10 + j as u64, t, ACTION_EXPORT, 5, epoch);
-                    let w = build_witness_for_step(&o, &e);
                     let before = o.clone();
                     apply_event(&mut o, &e);
+                    let w = build_witness_for_step(&before, &o, &e);
                     let cc = check_incremental_vs_rebuild(&before, &o, &w, F::from(t));
                     assert!(
                         cc.all_ok(),

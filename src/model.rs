@@ -12,6 +12,7 @@ use std::collections::HashMap;
 
 use ff::Field;
 use pasta_curves::pallas::Base as F;
+use rand::rngs::SysRng;
 
 use crate::field::{d_aggregate, d_event, d_record, field_to_hex, poseidon};
 
@@ -124,6 +125,9 @@ pub struct AgentState {
     pub records: Vec<GrantRecord>,
     pub aggregate: Aggregate,
     pub version: u64,
+    /// Secret blinding for the aggregate commitment. Persisted as part of the
+    /// state; never public and never re-sampled during rebuild.
+    pub aggregate_blinding: F,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -148,6 +152,12 @@ pub struct Oracle {
 impl Oracle {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Fresh cryptographically secure aggregate blinding. Production path must
+    /// use an OS CSPRNG; deterministic tests may override state fields directly.
+    fn fresh_blinding() -> F {
+        F::try_random(&mut SysRng).expect("OS CSPRNG must provide randomness")
     }
 
     fn key(tag: &F) -> String {
@@ -183,6 +193,7 @@ impl Oracle {
             records: Vec::new(),
             aggregate: Aggregate::default(),
             version: 0,
+            aggregate_blinding: Self::fresh_blinding(),
         });
 
         if state.version != event.epoch {
@@ -196,6 +207,8 @@ impl Oracle {
             return Err(ModelError::new("DUPLICATE_GRANT_ID"));
         }
 
+        // Accepted transition: post-state gets a fresh independent blinding.
+        let new_blinding = Self::fresh_blinding();
         let mut agg = state.aggregate;
         if event.action == ACTION_EXPORT {
             agg.c_e = agg
@@ -227,6 +240,7 @@ impl Oracle {
         });
         state.aggregate = agg;
         state.version += 1;
+        state.aggregate_blinding = new_blinding;
         Ok(self.commitment_of(event.tag))
     }
 
@@ -273,6 +287,8 @@ impl Oracle {
             return Err(ModelError::new("EVENT_RECORD_MISMATCH"));
         }
 
+        // Accepted transition: post-state gets a fresh independent blinding.
+        let new_blinding = Self::fresh_blinding();
         let mut agg = state.aggregate;
         if old.action == ACTION_EXPORT {
             agg.c_e = agg
@@ -304,13 +320,15 @@ impl Oracle {
         };
         state.aggregate = agg;
         state.version += 1;
+        state.aggregate_blinding = new_blinding;
         Ok(self.commitment_of(event.tag))
     }
 
-    /// Aggregate commitment C_Q with deterministic blinding r_Q = version.
+    /// Aggregate commitment C_Q with the state's persisted secret blinding.
+    /// `version` is a separate public field and is never used as r_Q.
     pub fn commitment_of(&self, tag: F) -> F {
         let state = self.agent(&tag).expect("agent exists");
-        state.aggregate.commitment(F::from(state.version))
+        state.aggregate.commitment(state.aggregate_blinding)
     }
 
     pub fn active_records(&self, tag: &F) -> Vec<GrantRecord> {
@@ -533,5 +551,40 @@ mod tests {
         };
         assert_ne!(a1.commitment(F::ONE), a2.commitment(F::ONE));
         assert_ne!(a1.commitment(F::ONE), a1.commitment(F::from(2u64)));
+    }
+
+    #[test]
+    fn f14_same_aggregate_different_blinding_commitments_differ() {
+        let agg = Aggregate {
+            c_e: 1,
+            c_d: 0,
+            c_r: 0,
+            b: 30,
+        };
+        let r1 = F::from(12345u64);
+        let r2 = F::from(67890u64);
+        assert_ne!(r1, r2);
+        assert_ne!(agg.commitment(r1), agg.commitment(r2));
+    }
+
+    #[test]
+    fn f14_transition_separates_old_and_new_blinding() {
+        let mut o0 = Oracle::new();
+        let e1 = reg_event(1, 10, 7, ACTION_EXPORT, 30, 0);
+        apply_register(&mut o0, &e1).unwrap();
+        let t = F::from(7u64);
+        let old_r = o0.agent(&t).unwrap().aggregate_blinding;
+        let old_cq = o0.commitment_of(t);
+        assert_ne!(old_r, F::from(o0.agent(&t).unwrap().version));
+
+        let mut o1 = o0.clone();
+        let e2 = reg_event(2, 11, 7, ACTION_EXPORT, 30, 1);
+        apply_register(&mut o1, &e2).unwrap();
+        let new_r = o1.agent(&t).unwrap().aggregate_blinding;
+        assert_ne!(old_r, new_r, "accepted transition must rotate blinding");
+        assert_ne!(old_cq, o1.commitment_of(t));
+        // The old snapshot keeps its own blinding and commitment.
+        assert_eq!(o0.agent(&t).unwrap().aggregate_blinding, old_r);
+        assert_eq!(o0.commitment_of(t), old_cq);
     }
 }

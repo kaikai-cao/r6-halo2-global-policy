@@ -53,6 +53,8 @@ fn witness() -> FullWitness {
         b_new: st1.aggregate.b,
         version_old: st0.version,
         version_new: st1.version,
+        r_q_old: st0.aggregate_blinding,
+        r_q_new: st1.aggregate_blinding,
         record_epoch_old: 0,
         record_epoch_new: st1.version,
         inner_path,

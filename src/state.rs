@@ -36,8 +36,9 @@ pub fn rebuild(oracle: &Oracle) -> StateCommitments {
             inner.set(idx, record.commitment());
         }
         let inner_root = inner.root();
-        // r_Q is bound to the post-transition version (deterministic blinding).
-        let c_q = agent.aggregate.commitment(F::from(agent.version));
+        // r_Q is the persisted secret blinding of this Agent state; rebuild
+        // reuses it and never re-samples (otherwise the root would change).
+        let c_q = agent.aggregate.commitment(agent.aggregate_blinding);
         let a_leaf = agent_leaf(inner_root, c_q);
         outer.set(outer.index_of(&tag), a_leaf);
 
@@ -143,5 +144,33 @@ mod tests {
             st,
             o.commitment_of(st.tag)
         ));
+    }
+
+    #[test]
+    fn f14_rebuild_reuses_persisted_blinding() {
+        let mut o = Oracle::new();
+        let e = reg_event(1, 10, 7, ACTION_EXPORT, 20, 0);
+        o.register(&e, e.digest()).unwrap();
+        let t = F::from(7u64);
+        let st = o.agent(&t).unwrap().clone();
+
+        let first = rebuild(&o);
+        let second = rebuild(&o);
+        let cq1 = first
+            .aggregate_commitments
+            .iter()
+            .find(|(tag, _)| *tag == t)
+            .unwrap()
+            .1;
+        let cq2 = second
+            .aggregate_commitments
+            .iter()
+            .find(|(tag, _)| *tag == t)
+            .unwrap()
+            .1;
+        assert_eq!(cq1, st.aggregate.commitment(st.aggregate_blinding));
+        assert_eq!(cq1, o.commitment_of(t));
+        assert_eq!(cq1, cq2, "rebuild must not re-sample blinding");
+        assert_eq!(first.global_root, second.global_root);
     }
 }

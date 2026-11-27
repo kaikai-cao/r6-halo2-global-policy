@@ -77,12 +77,8 @@ fn sample(
         (o, e)
     };
 
-    // witness + path construction (host side) time
-    let tw = Instant::now();
-    let w = build_witness_for_step(&before, &event);
-    let witness_ms = tw.elapsed().as_millis();
-
-    // state::rebuild() full reconstruction (host side) time
+    // Apply the event exactly once: the post-state gets its own persisted
+    // aggregate blinding, which the witness must carry as r_q_new.
     let mut after = before.clone();
     match event.kind {
         EventKind::Register => {
@@ -100,6 +96,13 @@ fn sample(
             after.revoke(&event, event.digest(), old).unwrap();
         }
     }
+
+    // witness + path construction (host side) time
+    let tw = Instant::now();
+    let w = build_witness_for_step(&before, &after, &event);
+    let witness_ms = tw.elapsed().as_millis();
+
+    // state::rebuild() full reconstruction (host side) time
     let trb = Instant::now();
     let _rb = rebuild(&after);
     let rebuild_ms = trb.elapsed().as_millis();

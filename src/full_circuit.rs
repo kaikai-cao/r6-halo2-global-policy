@@ -57,6 +57,10 @@ pub struct FullWitness {
     pub b_new: u64,
     pub version_old: u64,
     pub version_new: u64,
+    /// Private aggregate blindings persisted in the old/new Agent states.
+    /// These replace version in C_Q; version remains a separate public field.
+    pub r_q_old: F,
+    pub r_q_new: F,
     pub record_epoch_old: u64,
     pub record_epoch_new: u64,
     // paths (sibling, leaf_is_right) bottom-up, shared by old/new states
@@ -124,14 +128,14 @@ impl FullWitness {
             F::from(self.epoch),
         ])
     }
-    pub fn c_q(&self, c_e: u64, c_d: u64, c_r: u64, b: u64, v: u64) -> F {
+    pub fn c_q(&self, c_e: u64, c_d: u64, c_r: u64, b: u64, r_q: F) -> F {
         poseidon::<6>([
             d_aggregate(),
             F::from(c_e),
             F::from(c_d),
             F::from(c_r),
             F::from(b),
-            F::from(v),
+            r_q,
         ])
     }
     pub fn c_q_old(&self) -> F {
@@ -140,7 +144,7 @@ impl FullWitness {
             self.c_d_old,
             self.c_r_old,
             self.b_old,
-            self.version_old,
+            self.r_q_old,
         )
     }
     pub fn c_q_new(&self) -> F {
@@ -149,7 +153,7 @@ impl FullWitness {
             self.c_d_new,
             self.c_r_new,
             self.b_new,
-            self.version_new,
+            self.r_q_new,
         )
     }
 
@@ -205,6 +209,8 @@ pub struct FullConfig {
     tag: Column<Advice>,
     version_old: Column<Advice>,
     version_new: Column<Advice>,
+    r_q_old: Column<Advice>,
+    r_q_new: Column<Advice>,
     record_epoch_old: Column<Advice>,
     record_epoch_new: Column<Advice>,
     epoch: Column<Advice>,
@@ -452,6 +458,8 @@ impl Circuit<F> for FullCircuit {
         let tag = meta.advice_column();
         let version_old = meta.advice_column();
         let version_new = meta.advice_column();
+        let r_q_old = meta.advice_column();
+        let r_q_new = meta.advice_column();
         let record_epoch_old = meta.advice_column();
         let record_epoch_new = meta.advice_column();
         let epoch = meta.advice_column();
@@ -513,6 +521,8 @@ impl Circuit<F> for FullCircuit {
             tag,
             version_old,
             version_new,
+            r_q_old,
+            r_q_new,
             record_epoch_old,
             record_epoch_new,
             epoch,
@@ -680,6 +690,8 @@ impl Circuit<F> for FullCircuit {
             tag,
             version_old,
             version_new,
+            r_q_old,
+            r_q_new,
             record_epoch_old,
             record_epoch_new,
             epoch,
@@ -770,6 +782,8 @@ impl Circuit<F> for FullCircuit {
                     av(a, config.b_new, w.b_new)?,
                     av(a, config.version_old, w.version_old)?,
                     av(a, config.version_new, w.version_new)?,
+                    af(a, config.r_q_old, w.r_q_old)?,
+                    af(a, config.r_q_new, w.r_q_new)?,
                     av(a, config.record_epoch_old, w.record_epoch_old)?,
                     av(a, config.record_epoch_new, w.record_epoch_new)?,
                     a.assign_advice(
@@ -799,6 +813,8 @@ impl Circuit<F> for FullCircuit {
             bn,
             vo,
             vn,
+            rqo,
+            rqn,
             reo,
             ren,
             old_leaf_cell,
@@ -893,7 +909,7 @@ impl Circuit<F> for FullCircuit {
                 Word::Copy(&cdo),
                 Word::Copy(&cro),
                 Word::Copy(&bo),
-                Word::Copy(&vo),
+                Word::Copy(&rqo),
             ],
             "cq_old_words",
         )?;
@@ -906,7 +922,7 @@ impl Circuit<F> for FullCircuit {
                 Word::Copy(&cdn),
                 Word::Copy(&crn),
                 Word::Copy(&bn),
-                Word::Copy(&vn),
+                Word::Copy(&rqn),
             ],
             "cq_new_words",
         )?;
@@ -1048,6 +1064,8 @@ pub(crate) mod test_helpers {
             b_new: st1.aggregate.b,
             version_old: st0.version,
             version_new: st1.version,
+            r_q_old: st0.aggregate_blinding,
+            r_q_new: st1.aggregate_blinding,
             record_epoch_old: 0,
             record_epoch_new: st1.version,
             inner_path,
@@ -1097,6 +1115,8 @@ pub(crate) mod test_helpers {
             b_new: st1.aggregate.b,
             version_old: st0.version,
             version_new: st1.version,
+            r_q_old: st0.aggregate_blinding,
+            r_q_new: st1.aggregate_blinding,
             record_epoch_old: old_record.epoch,
             record_epoch_new: st1.version,
             inner_path,
@@ -1124,13 +1144,22 @@ pub(crate) mod test_helpers {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::field::field_to_hex;
     use crate::model::{reg_event, Oracle, ACTION_EXPORT};
+
+    /// Test-only fixed blinding: these fixtures construct the same witness
+    /// multiple times, so they pin rho instead of using the OS CSPRNG.
+    fn fix_blinding(o: &mut Oracle, tag: F, value: u64) {
+        let key = field_to_hex(&tag);
+        o.agents.get_mut(&key).unwrap().aggregate_blinding = F::from(value);
+    }
 
     fn mk_register_witness() -> FullWitness {
         // Build a real 2-step Oracle state: register g1 then g2, prove the g2 step.
         let mut o0 = Oracle::new();
         let e1 = reg_event(1, 10, 7, ACTION_EXPORT, 30, 0);
         o0.register(&e1, e1.digest()).unwrap();
+        fix_blinding(&mut o0, F::from(7u64), 111);
 
         // inner tree for agent BEFORE the step (1 record id=1)
         let tag = F::from(7u64);
@@ -1155,6 +1184,7 @@ mod tests {
         let e2 = reg_event(2, 11, 7, ACTION_EXPORT, 30, 1);
         let mut o1 = o0.clone();
         o1.register(&e2, e2.digest()).unwrap();
+        fix_blinding(&mut o1, tag, 222);
         let st1 = o1.agent(&tag).unwrap();
 
         FullWitness {
@@ -1175,6 +1205,8 @@ mod tests {
             b_new: st1.aggregate.b,
             version_old: st0.version,
             version_new: st1.version,
+            r_q_old: st0.aggregate_blinding,
+            r_q_new: st1.aggregate_blinding,
             record_epoch_old: 0,
             record_epoch_new: st1.version,
             inner_path,
@@ -1190,8 +1222,10 @@ mod tests {
         let mut o = Oracle::new();
         let e1 = reg_event(1, 10, 7, ACTION_EXPORT, 30, 0);
         o.register(&e1, e1.digest()).unwrap();
+        fix_blinding(&mut o, F::from(7u64), 111);
         let e2 = reg_event(2, 11, 7, ACTION_EXPORT, 30, 1);
         o.register(&e2, e2.digest()).unwrap();
+        fix_blinding(&mut o, F::from(7u64), 222);
         let tag = F::from(7u64);
         let st = o.agent(&tag).unwrap();
         let mut inner = SparseMerkleTree::new(INNER_DEPTH);
@@ -1227,6 +1261,7 @@ mod tests {
 #[cfg(test)]
 mod real_proof_tests {
     use super::*;
+    use crate::field::field_to_hex;
     use crate::full_circuit::test_helpers::revoke_witness;
     use crate::model::{reg_event, Oracle, ACTION_EXPORT};
     use halo2_proofs::{
@@ -1239,10 +1274,17 @@ mod real_proof_tests {
 
     const K: u32 = 14;
 
+    /// Test-only fixed blinding for a reusable real-proof fixture.
+    fn fix_blinding(o: &mut Oracle, tag: F, value: u64) {
+        let key = field_to_hex(&tag);
+        o.agents.get_mut(&key).unwrap().aggregate_blinding = F::from(value);
+    }
+
     fn witness() -> FullWitness {
         let mut o = Oracle::new();
         let e1 = reg_event(1, 10, 7, ACTION_EXPORT, 30, 0);
         o.register(&e1, e1.digest()).unwrap();
+        fix_blinding(&mut o, F::from(7u64), 111);
         let tag = F::from(7u64);
         let st0 = o.agent(&tag).unwrap();
         let mut inner0 = SparseMerkleTree::new(INNER_DEPTH);
@@ -1258,6 +1300,7 @@ mod real_proof_tests {
         let e2 = reg_event(2, 11, 7, ACTION_EXPORT, 30, 1);
         let mut o1 = o.clone();
         o1.register(&e2, e2.digest()).unwrap();
+        fix_blinding(&mut o1, tag, 222);
         let st1 = o1.agent(&tag).unwrap();
         FullWitness {
             kind: 1,
@@ -1277,6 +1320,8 @@ mod real_proof_tests {
             b_new: st1.aggregate.b,
             version_old: st0.version,
             version_new: st1.version,
+            r_q_old: st0.aggregate_blinding,
+            r_q_new: st1.aggregate_blinding,
             record_epoch_old: 0,
             record_epoch_new: st1.version,
             inner_path,
@@ -1369,14 +1414,23 @@ mod real_proof_tests {
 #[cfg(test)]
 mod attack_tests {
     use super::*;
+    use crate::field::field_to_hex;
     use crate::model::{reg_event, Oracle, ACTION_EXPORT};
 
     const K: u32 = 14;
+
+    /// Test-only fixed blinding: attack fixtures call w() repeatedly and
+    /// compare instances across calls; production uses OS CSPRNG.
+    fn fix_blinding(o: &mut Oracle, tag: F, value: u64) {
+        let key = field_to_hex(&tag);
+        o.agents.get_mut(&key).unwrap().aggregate_blinding = F::from(value);
+    }
 
     fn w() -> FullWitness {
         let mut o = Oracle::new();
         let e1 = reg_event(1, 10, 7, ACTION_EXPORT, 30, 0);
         o.register(&e1, e1.digest()).unwrap();
+        fix_blinding(&mut o, F::from(7u64), 111);
         let tag = F::from(7u64);
         let st0 = o.agent(&tag).unwrap();
         let mut inner0 = SparseMerkleTree::new(INNER_DEPTH);
@@ -1392,6 +1446,7 @@ mod attack_tests {
         let e2 = reg_event(2, 11, 7, ACTION_EXPORT, 30, 1);
         let mut o1 = o.clone();
         o1.register(&e2, e2.digest()).unwrap();
+        fix_blinding(&mut o1, tag, 222);
         let st1 = o1.agent(&tag).unwrap();
         FullWitness {
             kind: 1,
@@ -1411,6 +1466,8 @@ mod attack_tests {
             b_new: st1.aggregate.b,
             version_old: st0.version,
             version_new: st1.version,
+            r_q_old: st0.aggregate_blinding,
+            r_q_new: st1.aggregate_blinding,
             record_epoch_old: 0,
             record_epoch_new: st1.version,
             inner_path,
@@ -1538,6 +1595,8 @@ mod revoke_tests {
             b_new: st1.aggregate.b,
             version_old: st0.version,
             version_new: st1.version,
+            r_q_old: st0.aggregate_blinding,
+            r_q_new: st1.aggregate_blinding,
             record_epoch_old: old_record.epoch,
             record_epoch_new: st1.version,
             inner_path,
@@ -1591,6 +1650,8 @@ mod revoke_tests {
             b_new: st1.aggregate.b,
             version_old: st0.version,
             version_new: st1.version,
+            r_q_old: st0.aggregate_blinding,
+            r_q_new: st1.aggregate_blinding,
             record_epoch_old: old_record.epoch,
             record_epoch_new: st1.version,
             inner_path,
@@ -1793,5 +1854,56 @@ mod policy_circuit_tests {
         w.budget = 80;
         w.b_new = 110;
         expect_rejected("BUDGET>100", &w, "lookup");
+    }
+}
+
+/// F1.4 lifecycle checks: the secret aggregate blinding must stay private,
+/// must be bound to the in-circuit C_Q, and must not be replaced by version.
+#[cfg(test)]
+mod blinding_tests {
+    use super::*;
+    use crate::full_circuit::test_helpers::{mock_result, register_witness};
+
+    #[test]
+    fn f14_blinding_not_in_public_instance_but_version_is() {
+        let w = register_witness();
+        let instance = w.instance();
+        assert_eq!(instance.len(), 7);
+        assert_eq!(instance[3], F::from(w.version_old));
+        assert_eq!(instance[4], F::from(w.version_new));
+        assert!(
+            !instance.contains(&w.r_q_old),
+            "old blinding must stay private"
+        );
+        assert!(
+            !instance.contains(&w.r_q_new),
+            "new blinding must stay private"
+        );
+    }
+
+    #[test]
+    fn f14_wrong_old_blinding_rejected_by_circuit() {
+        let w = register_witness();
+        let original_instance = w.instance();
+        let mut bad = w.clone();
+        bad.r_q_old += F::ONE;
+        let err = match mock_result(&bad, original_instance) {
+            Ok(()) => panic!("wrong old blinding was accepted by the circuit"),
+            Err(e) => e,
+        };
+        println!("wrong old blinding rejected: {:?}", err);
+    }
+
+    #[test]
+    fn f14_wrong_new_blinding_rejected_by_circuit() {
+        let w = register_witness();
+        let original_instance = w.instance();
+        let mut bad = w.clone();
+        bad.r_q_new += F::ONE;
+        let err = match mock_result(&bad, original_instance) {
+            Ok(()) => panic!("wrong new blinding was accepted by the circuit"),
+            Err(e) => e,
+        };
+        println!("wrong new blinding rejected: {:?}", err);
     }
 }

@@ -1,0 +1,14 @@
+=== F1.4 ENUMERATION ATTACK RETEST (RANDOMIZED C_Q) ===
+construction now: C_Q = H(D_Q, c_E, c_D, c_R, B, rho_Q)
+public inputs still available: C_Q (instance[5]), version (instance[3]), D_Q
+C_Q (public)  = 0x10017b5e0cf50e8dc4006b30ca6ad23b8cb9c159e22a20601c5aed226aee7731
+version (public) = 1
+real aggregate (private): c_E=1 c_D=0 c_R=0 B=30
+correct blinding opens C_Q: true
+candidate space = 17^3 * 101 = 496213
+attempts = 496213
+elapsed_ms = 78270
+RECOVERY FAILED (expected): no candidate matches public C_Q
+rho_Q is a 254-bit secret field element; enumeration over rho_Q is infeasible.
+VERDICT: F1.3 attack no longer works; aggregate values are not recoverable by version enumeration.
+=== END ===

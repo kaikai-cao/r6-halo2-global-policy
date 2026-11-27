@@ -15,11 +15,26 @@ use crate::smt::{agent_leaf, SparseMerkleTree};
 pub const INNER_DEPTH: usize = 4; // 16 slots (minimum circuit scale)
 pub const OUTER_DEPTH: usize = 4;
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct StateCommitments {
     pub inner_roots: Vec<(F, F)>, // (tag, inner_root)
     pub aggregate_commitments: Vec<(F, F)>,
     pub global_root: F,
+}
+
+// F1.4.1-R2: this structure holds private agent tags, inner roots, aggregate
+// commitments and the global root. Keep only vector lengths as structural info.
+impl std::fmt::Debug for StateCommitments {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StateCommitments")
+            .field("inner_roots_len", &self.inner_roots.len())
+            .field(
+                "aggregate_commitments_len",
+                &self.aggregate_commitments.len(),
+            )
+            .field("global_root", &crate::model::REDACTED)
+            .finish()
+    }
 }
 
 /// Build the two-layer commitments from an Oracle snapshot, from scratch.
@@ -172,5 +187,35 @@ mod tests {
         assert_eq!(cq1, o.commitment_of(t));
         assert_eq!(cq1, cq2, "rebuild must not re-sample blinding");
         assert_eq!(first.global_root, second.global_root);
+    }
+
+    #[test]
+    fn f14_1_r2_state_commitments_debug_hides_all_values() {
+        let st = StateCommitments {
+            inner_roots: vec![(F::from(405_001u64), F::from(405_002u64))],
+            aggregate_commitments: vec![(F::from(405_003u64), F::from(405_004u64))],
+            global_root: F::from(405_005u64),
+        };
+        let secrets = [
+            F::from(405_001u64),
+            F::from(405_002u64),
+            F::from(405_003u64),
+            F::from(405_004u64),
+            F::from(405_005u64),
+        ];
+        for rendered in [format!("{:?}", st), format!("{:#?}", st)] {
+            for s in &secrets {
+                assert!(
+                    !rendered.contains(&crate::field::field_to_hex(s))
+                        && !rendered.contains(&format!("{:?}", s)),
+                    "private state commitment {:?} leaked in Debug: {}",
+                    s,
+                    rendered
+                );
+            }
+            assert!(rendered.contains("inner_roots_len"));
+            assert!(rendered.contains("aggregate_commitments_len"));
+            assert!(rendered.contains(crate::model::REDACTED));
+        }
     }
 }

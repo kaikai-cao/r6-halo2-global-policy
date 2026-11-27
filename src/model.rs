@@ -23,7 +23,7 @@ pub const STATUS_ACTIVE: u64 = 1;
 pub const STATUS_REVOKED: u64 = 2;
 pub const BUDGET_MAX: u64 = 100;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct GrantRecord {
     pub id: F,
     pub issuer: F,
@@ -32,6 +32,24 @@ pub struct GrantRecord {
     pub budget: u64,
     pub epoch: u64,
     pub status: u64,
+}
+
+// F1.4.1-R2: every field of a grant record is private authorization data.
+// A derived Debug would let callers bypass AgentState's redaction by printing
+// `agent_state.records` directly (all fields are `pub`). Emit field names and
+// the redaction marker only; no field VALUE is ever rendered.
+impl fmt::Debug for GrantRecord {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("GrantRecord")
+            .field("id", &REDACTED)
+            .field("issuer", &REDACTED)
+            .field("tag", &REDACTED)
+            .field("action", &REDACTED)
+            .field("budget", &REDACTED)
+            .field("epoch", &REDACTED)
+            .field("status", &REDACTED)
+            .finish()
+    }
 }
 
 impl GrantRecord {
@@ -50,12 +68,26 @@ impl GrantRecord {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub struct Aggregate {
     pub c_e: u64, // ACTIVE EXPORT count
     pub c_d: u64, // ACTIVE DELETE count
     pub c_r: u64, // REVOKED (tombstone) count
     pub b: u64,   // ACTIVE budget sum
+}
+
+// F1.4.1-R2: (c_E, c_D, c_R, B) is the hidden aggregate the commitment is
+// designed to conceal. A derived Debug would bypass AgentState's redaction via
+// `agent_state.aggregate`. Render field names and redaction markers only.
+impl fmt::Debug for Aggregate {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Aggregate")
+            .field("c_e", &REDACTED)
+            .field("c_d", &REDACTED)
+            .field("c_r", &REDACTED)
+            .field("b", &REDACTED)
+            .finish()
+    }
 }
 
 impl Aggregate {
@@ -92,7 +124,7 @@ impl EventKind {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct RegistryEvent {
     pub kind: EventKind,
     pub id: F,
@@ -102,6 +134,23 @@ pub struct RegistryEvent {
     pub budget: u64,
     /// epoch of the event; == version of the state it applies to.
     pub epoch: u64,
+}
+
+// F1.4.1-R2: a registry event carries the same private authorization fields as
+// a grant record (id/issuer/tag/action/budget/epoch). Redact every value so an
+// event object cannot leak them through ordinary Debug formatting.
+impl fmt::Debug for RegistryEvent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RegistryEvent")
+            .field("kind", &REDACTED)
+            .field("id", &REDACTED)
+            .field("issuer", &REDACTED)
+            .field("tag", &REDACTED)
+            .field("action", &REDACTED)
+            .field("budget", &REDACTED)
+            .field("epoch", &REDACTED)
+            .finish()
+    }
 }
 
 impl RegistryEvent {
@@ -793,6 +842,155 @@ mod tests {
                 "inner state must not be printed: {}",
                 rendered
             );
+        }
+    }
+
+    // ---- F1.4.1-R2: no public authorization type may leak via plain Debug ----
+
+    #[test]
+    fn f14_1_r2_grant_record_debug_hides_all_field_values() {
+        let record = GrantRecord {
+            id: F::from(301_003u64),
+            issuer: F::from(302_004u64),
+            tag: F::from(303_005u64),
+            action: ACTION_EXPORT,
+            budget: 304_006,
+            epoch: 305_007,
+            status: STATUS_ACTIVE,
+        };
+        let f_secrets = vec![record.id, record.issuer, record.tag];
+        // action/status are small constants; assert their field names carry a
+        // redaction marker rather than checking the decimal value "1".
+        let u64_secrets = vec![304_006, 305_007];
+        let dbg = format!("{:?}", record);
+        let pretty = format!("{:#?}", record);
+        for rendered in [&dbg, &pretty] {
+            assert_fields_hidden(
+                rendered,
+                &f_secrets,
+                &u64_secrets,
+                &[
+                    "GrantRecord",
+                    "id",
+                    "issuer",
+                    "tag",
+                    "action",
+                    "budget",
+                    "epoch",
+                    "status",
+                ],
+            );
+            for field_name in ["action", "budget", "epoch", "status"] {
+                let marker = format!("{}: \"{}\"", field_name, REDACTED);
+                let marker_pretty = format!("{}: \"{}\"", field_name, REDACTED);
+                assert!(
+                    rendered.contains(&marker) || rendered.contains(&marker_pretty),
+                    "field '{}' must be explicitly redacted: {}",
+                    field_name,
+                    rendered
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn f14_1_r2_aggregate_debug_hides_all_values() {
+        let agg = Aggregate {
+            c_e: 306_008,
+            c_d: 307_009,
+            c_r: 308_010,
+            b: 309_011,
+        };
+        let dbg = format!("{:?}", agg);
+        let pretty = format!("{:#?}", agg);
+        for rendered in [&dbg, &pretty] {
+            assert_fields_hidden(
+                rendered,
+                &[],
+                &[306_008, 307_009, 308_010, 309_011],
+                &["Aggregate", "c_e", "c_d", "c_r", "b"],
+            );
+        }
+    }
+
+    #[test]
+    fn f14_1_r2_registry_event_debug_hides_all_auth_fields() {
+        let event = RegistryEvent {
+            kind: EventKind::Register,
+            id: F::from(310_012u64),
+            issuer: F::from(311_013u64),
+            tag: F::from(312_014u64),
+            action: ACTION_DELETE,
+            budget: 313_015,
+            epoch: 314_016,
+        };
+        let f_secrets = vec![event.id, event.issuer, event.tag];
+        let u64_secrets = vec![313_015, 314_016];
+        let dbg = format!("{:?}", event);
+        let pretty = format!("{:#?}", event);
+        for rendered in [&dbg, &pretty] {
+            assert_fields_hidden(
+                rendered,
+                &f_secrets,
+                &u64_secrets,
+                &[
+                    "RegistryEvent",
+                    "kind",
+                    "id",
+                    "issuer",
+                    "tag",
+                    "action",
+                    "budget",
+                    "epoch",
+                ],
+            );
+            // `kind` is redacted too: no enum variant name may escape.
+            assert!(
+                !rendered.contains("Register") && !rendered.contains("Revoke"),
+                "event kind leaked in Debug: {}",
+                rendered
+            );
+        }
+    }
+
+    #[test]
+    fn f14_1_r2_pub_field_bypass_still_hides_secrets() {
+        // Even though AgentState.records / AgentState.aggregate are `pub`,
+        // direct Debug on them must not bypass the redaction boundary.
+        let state = AgentState {
+            tag: F::from(315_017u64),
+            records: vec![GrantRecord {
+                id: F::from(316_018u64),
+                issuer: F::from(317_019u64),
+                tag: F::from(315_017u64),
+                action: ACTION_EXPORT,
+                budget: 318_020,
+                epoch: 319_021,
+                status: STATUS_ACTIVE,
+            }],
+            aggregate: Aggregate {
+                c_e: 320_022,
+                c_d: 321_023,
+                c_r: 322_024,
+                b: 323_025,
+            },
+            version: 9,
+            aggregate_blinding: F::from(324_026u64),
+        };
+        let f_secrets = vec![
+            state.tag,
+            state.records[0].id,
+            state.records[0].issuer,
+            state.aggregate_blinding,
+        ];
+        let u64_secrets = vec![318_020, 319_021, 320_022, 321_023, 322_024, 323_025];
+        for rendered in [
+            format!("{:?}", state.records),
+            format!("{:#?}", state.records),
+            format!("{:?}", state.aggregate),
+            format!("{:#?}", state.aggregate),
+        ] {
+            assert_fields_hidden(rendered.as_str(), &f_secrets, &u64_secrets, &[REDACTED]);
         }
     }
 }

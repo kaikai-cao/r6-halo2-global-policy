@@ -39,7 +39,7 @@ use crate::model::{
 };
 
 /// Full private witness for one transition step.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct StepWitness {
     pub kind: u64, // 1 REGISTER, 2 REVOKE
     pub id: F,
@@ -62,6 +62,35 @@ pub struct StepWitness {
     pub status_new: u64,       // ACTIVE for REGISTER, REVOKED for REVOKE
     pub record_epoch_old: u64, // epoch stored in the old leaf (0 if empty)
     pub record_epoch_new: u64, // epoch stored in the new leaf
+}
+
+// F1.4.1-R2: every field is private authorization/witness data. Redact all.
+impl std::fmt::Debug for StepWitness {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StepWitness")
+            .field("kind", &crate::model::REDACTED)
+            .field("id", &crate::model::REDACTED)
+            .field("issuer", &crate::model::REDACTED)
+            .field("tag", &crate::model::REDACTED)
+            .field("action", &crate::model::REDACTED)
+            .field("budget", &crate::model::REDACTED)
+            .field("epoch", &crate::model::REDACTED)
+            .field("c_e_old", &crate::model::REDACTED)
+            .field("c_d_old", &crate::model::REDACTED)
+            .field("c_r_old", &crate::model::REDACTED)
+            .field("b_old", &crate::model::REDACTED)
+            .field("c_e_new", &crate::model::REDACTED)
+            .field("c_d_new", &crate::model::REDACTED)
+            .field("c_r_new", &crate::model::REDACTED)
+            .field("b_new", &crate::model::REDACTED)
+            .field("version_old", &crate::model::REDACTED)
+            .field("version_new", &crate::model::REDACTED)
+            .field("status_old", &crate::model::REDACTED)
+            .field("status_new", &crate::model::REDACTED)
+            .field("record_epoch_old", &crate::model::REDACTED)
+            .field("record_epoch_new", &crate::model::REDACTED)
+            .finish()
+    }
 }
 
 impl StepWitness {
@@ -724,5 +753,79 @@ mod tests {
         let circuit = StepCircuit { witness: Some(w) };
         let prover = MockProver::run(12, &circuit, instance).expect("run");
         assert!(prover.verify().is_err(), "tampered event digest must fail");
+    }
+
+    #[test]
+    fn f14_1_r2_step_witness_debug_hides_all_fields() {
+        let w = StepWitness {
+            kind: 1,
+            id: F::from(402_001u64),
+            issuer: F::from(402_002u64),
+            tag: F::from(402_003u64),
+            action: ACTION_EXPORT,
+            budget: 402_004,
+            epoch: 402_005,
+            c_e_old: 402_006,
+            c_d_old: 402_007,
+            c_r_old: 402_008,
+            b_old: 402_009,
+            c_e_new: 402_010,
+            c_d_new: 402_011,
+            c_r_new: 402_012,
+            b_new: 402_013,
+            version_old: 402_014,
+            version_new: 402_015,
+            status_old: STATUS_ACTIVE,
+            status_new: STATUS_REVOKED,
+            record_epoch_old: 402_016,
+            record_epoch_new: 402_017,
+        };
+        let f_secrets = [w.id, w.issuer, w.tag];
+        let u64_secrets = [
+            402_004u64, 402_005, 402_006, 402_007, 402_008, 402_009, 402_010, 402_011, 402_012,
+            402_013, 402_014, 402_015, 402_016, 402_017,
+        ];
+        for rendered in [format!("{:?}", w), format!("{:#?}", w)] {
+            for s in &f_secrets {
+                assert!(
+                    !rendered.contains(&crate::field::field_to_hex(s))
+                        && !rendered.contains(&format!("{:?}", s)),
+                    "private field {:?} leaked in StepWitness Debug: {}",
+                    s,
+                    rendered
+                );
+            }
+            for s in &u64_secrets {
+                assert!(
+                    !rendered.contains(&s.to_string()),
+                    "private value {} leaked in StepWitness Debug: {}",
+                    s,
+                    rendered
+                );
+            }
+            assert!(rendered.contains(crate::model::REDACTED));
+        }
+        // Derived Debug on the circuit must recurse into the redacted witness.
+        let circuit = StepCircuit {
+            witness: Some(w.clone()),
+        };
+        for rendered in [format!("{:?}", circuit), format!("{:#?}", circuit)] {
+            for s in &f_secrets {
+                assert!(
+                    !rendered.contains(&crate::field::field_to_hex(s)),
+                    "field {:?} leaked through nested StepCircuit Debug: {}",
+                    s,
+                    rendered
+                );
+            }
+            for s in &u64_secrets {
+                assert!(
+                    !rendered.contains(&s.to_string()),
+                    "value {} leaked through nested StepCircuit Debug: {}",
+                    s,
+                    rendered
+                );
+            }
+        }
     }
 }

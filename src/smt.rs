@@ -30,12 +30,25 @@ pub fn agent_leaf(inner_root: F, aggregate_commitment: F) -> F {
 }
 
 /// Sparse Merkle tree with fixed depth and Poseidon internal nodes.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct SparseMerkleTree {
     pub depth: usize,
     pub slots: usize,
     leaves: HashMap<usize, F>,
     empty: Vec<F>, // empty[d] = root hash of an empty subtree at depth d
+}
+
+// F1.4.1-R2: leaves hold private record/agent-leaf commitments and `empty`
+// holds internal hashes. Keep only structural parameters and leaf count.
+impl std::fmt::Debug for SparseMerkleTree {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SparseMerkleTree")
+            .field("depth", &self.depth)
+            .field("slots", &self.slots)
+            .field("leaves_len", &self.leaves.len())
+            .field("empty_len", &self.empty.len())
+            .finish()
+    }
 }
 
 impl SparseMerkleTree {
@@ -184,5 +197,24 @@ mod tests {
         let x = node_hash(F::from(1u64), F::from(2u64));
         let y = agent_leaf(F::from(1u64), F::from(2u64));
         assert_ne!(x, y);
+    }
+
+    #[test]
+    fn f14_1_r2_smt_debug_hides_leaf_and_internal_hashes() {
+        let mut t = SparseMerkleTree::new(4);
+        let leaf = F::from(406_001u64);
+        t.set(3, leaf);
+        let rendered = format!("{:?}", t);
+        let pretty = format!("{:#?}", t);
+        for out in [&rendered, &pretty] {
+            assert!(
+                !out.contains(&crate::field::field_to_hex(&leaf)),
+                "private leaf commitment leaked in SparseMerkleTree Debug: {}",
+                out
+            );
+            assert!(out.contains("leaves_len"), "leaf count missing: {}", out);
+            assert!(out.contains("1"), "leaf count value missing: {}", out);
+            assert!(!out.contains("empty ["), "internal hashes must not print");
+        }
     }
 }

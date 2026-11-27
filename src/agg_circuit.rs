@@ -24,7 +24,7 @@ use pasta_curves::pallas::Base as F;
 use crate::model::{ACTION_DELETE, ACTION_EXPORT, BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED};
 
 /// Witness for one aggregate transition step.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct AggWitness {
     pub c_e_old: u64,
     pub c_d_old: u64,
@@ -39,6 +39,27 @@ pub struct AggWitness {
     pub kind: u64,   // 1 = REGISTER, 2 = REVOKE
     pub version_old: u64,
     pub version_new: u64,
+}
+
+// F1.4.1-R2: every field is a private aggregate/event value. Redact all of them.
+impl std::fmt::Debug for AggWitness {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AggWitness")
+            .field("c_e_old", &crate::model::REDACTED)
+            .field("c_d_old", &crate::model::REDACTED)
+            .field("c_r_old", &crate::model::REDACTED)
+            .field("b_old", &crate::model::REDACTED)
+            .field("c_e_new", &crate::model::REDACTED)
+            .field("c_d_new", &crate::model::REDACTED)
+            .field("c_r_new", &crate::model::REDACTED)
+            .field("b_new", &crate::model::REDACTED)
+            .field("budget", &crate::model::REDACTED)
+            .field("action", &crate::model::REDACTED)
+            .field("kind", &crate::model::REDACTED)
+            .field("version_old", &crate::model::REDACTED)
+            .field("version_new", &crate::model::REDACTED)
+            .finish()
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -463,5 +484,53 @@ mod tests {
         let mut w = witness_register(1, 0, 30, 30, ACTION_EXPORT);
         w.version_new = 99;
         assert!(run(8, &w, instance_of(&w)).is_err());
+    }
+
+    #[test]
+    fn f14_1_r2_agg_witness_debug_hides_all_values() {
+        let w = AggWitness {
+            c_e_old: 401_001,
+            c_d_old: 401_002,
+            c_r_old: 401_003,
+            b_old: 401_004,
+            c_e_new: 401_005,
+            c_d_new: 401_006,
+            c_r_new: 401_007,
+            b_new: 401_008,
+            budget: 401_009,
+            action: ACTION_EXPORT,
+            kind: 1,
+            version_old: 401_010,
+            version_new: 401_011,
+        };
+        let secrets = [
+            401_001u64, 401_002, 401_003, 401_004, 401_005, 401_006, 401_007, 401_008, 401_009,
+            401_010, 401_011,
+        ];
+        for rendered in [format!("{:?}", w), format!("{:#?}", w)] {
+            for s in &secrets {
+                assert!(
+                    !rendered.contains(&s.to_string()),
+                    "private aggregate value {} leaked in AggWitness Debug: {}",
+                    s,
+                    rendered
+                );
+            }
+            assert!(rendered.contains(crate::model::REDACTED));
+        }
+        // Derived Debug on the circuit must recurse into the redacted witness.
+        let circuit = AggCircuit {
+            witness: Some(w.clone()),
+        };
+        for rendered in [format!("{:?}", circuit), format!("{:#?}", circuit)] {
+            for s in &secrets {
+                assert!(
+                    !rendered.contains(&s.to_string()),
+                    "value {} leaked through nested AggCircuit Debug: {}",
+                    s,
+                    rendered
+                );
+            }
+        }
     }
 }

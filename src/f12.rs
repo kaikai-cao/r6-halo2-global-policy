@@ -205,7 +205,7 @@ pub fn check_incremental_vs_rebuild(
 }
 
 /// One recorded step of the deterministic F1.2 sequence.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct SeqStep {
     pub step: usize,
     pub kind: u64, // 1 REGISTER, 2 REVOKE
@@ -229,6 +229,41 @@ pub struct SeqStep {
     pub incremental_global_new: F,
     pub rebuilt_global_new: F,
     pub witness: FullWitness,
+}
+
+// F1.4.1-R2: keep only the non-sensitive sequence index, check booleans and
+// the consistency summary. All authorization fields, roots and the embedded
+// witness are redacted (the witness also has its own redacted Debug).
+impl std::fmt::Debug for SeqStep {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SeqStep")
+            .field("step", &self.step)
+            .field("kind", &crate::model::REDACTED)
+            .field("id", &crate::model::REDACTED)
+            .field("issuer", &crate::model::REDACTED)
+            .field("tag", &crate::model::REDACTED)
+            .field("action", &crate::model::REDACTED)
+            .field("budget", &crate::model::REDACTED)
+            .field("event_epoch", &crate::model::REDACTED)
+            .field("version_old", &crate::model::REDACTED)
+            .field("version_new", &crate::model::REDACTED)
+            .field("c_e", &crate::model::REDACTED)
+            .field("c_d", &crate::model::REDACTED)
+            .field("c_r", &crate::model::REDACTED)
+            .field("b", &crate::model::REDACTED)
+            .field("policy_holds", &self.policy_holds)
+            .field(
+                "aggregate_matches_recompute",
+                &self.aggregate_matches_recompute,
+            )
+            .field("consistency", &self.consistency)
+            .field("incremental_inner_new", &crate::model::REDACTED)
+            .field("rebuilt_inner_new", &crate::model::REDACTED)
+            .field("incremental_global_new", &crate::model::REDACTED)
+            .field("rebuilt_global_new", &crate::model::REDACTED)
+            .field("witness", &crate::model::REDACTED)
+            .finish()
+    }
 }
 
 fn mk_event(
@@ -591,5 +626,47 @@ mod correctness_tests {
         let mut o = empty;
         apply_event(&mut o, &e);
         assert!(o.agent(&F::from(7u64)).is_some());
+    }
+
+    #[test]
+    fn f14_1_r2_seq_step_debug_hides_private_fields() {
+        let steps = build_f12_sequence();
+        assert!(!steps.is_empty(), "sequence must contain at least one step");
+        for s in &steps {
+            for rendered in [format!("{:?}", s), format!("{:#?}", s)] {
+                // Sequence index and boolean check results are allowed.
+                assert!(rendered.contains("SeqStep"));
+                assert!(rendered.contains("step"));
+                // Private authorization fields and the embedded witness must
+                // never appear as concrete values (they are always redacted).
+                for fld in [
+                    "id",
+                    "issuer",
+                    "tag",
+                    "action",
+                    "budget",
+                    "event_epoch",
+                    "c_e",
+                    "c_d",
+                    "c_r",
+                    "b",
+                    "incremental_inner_new",
+                    "rebuilt_inner_new",
+                    "incremental_global_new",
+                    "rebuilt_global_new",
+                    "witness",
+                ] {
+                    let needle = format!("{}: \"{}\"", fld, crate::model::REDACTED);
+                    assert!(
+                        rendered.contains(&needle),
+                        "field '{}' must be redacted in SeqStep Debug: {}",
+                        fld,
+                        rendered
+                    );
+                }
+                assert!(!rendered.contains("inner_path_len"));
+                assert!(!rendered.contains("r_q_old"));
+            }
+        }
     }
 }

@@ -1,5 +1,11 @@
 # R6-F1.4.1-R1 输出脱敏范围修正报告
 
+> **验收更正（2026-11-27）：** 本报告 §8「判定：F1.4.1 修正后关闭」已被后续核查推翻。
+> 核查发现 `GrantRecord` / `Aggregate` / `RegistryEvent` 等类型仍派生 `Debug`，
+> 且 `AgentState.records` / `AgentState.aggregate` 是 `pub`，调用方可直接
+> `println!("{:?}", state.records)` 绕过本报告的脱敏。R1 的"关闭"判定不再作为验收依据；
+> 以 `F14_1_R2_REMAINING_DEBUG_BYPASS_FIX.md` 为准。本报告保留原文作历史记录。
+
 - 仓库：`kaikai-cao/r6-halo2-global-policy`
 - 分支：`r6-f1-4-1-blinding-output-hardening`（同一分支追加修正提交，不重开阶段）
 - 初版提交：`500f8546c240bed59cba2edc0c1ff19f421f55ff`

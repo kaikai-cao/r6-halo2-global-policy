@@ -52,11 +52,23 @@ pub struct PathConfig {
     q_node: Selector,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct PathCircuit {
     pub leaf: F,
     pub path: Vec<(F, bool)>,     // (sibling, leaf_is_right)
     pub expected_root: Option<F>, // if Some, bind to instance; if None, bind to public via instance anyway
+}
+
+// F1.4.1-R2: leaf and sibling path are private witness data. Keep only the
+// path length and whether an expected root is bound.
+impl std::fmt::Debug for PathCircuit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PathCircuit")
+            .field("leaf", &crate::model::REDACTED)
+            .field("path_len", &self.path.len())
+            .field("expected_root_is_some", &self.expected_root.is_some())
+            .finish()
+    }
 }
 
 impl Circuit<F> for PathCircuit {
@@ -291,5 +303,31 @@ mod tests {
         };
         let prover = MockProver::run(10, &circuit, vec![vec![tree.root()]]).expect("run");
         assert!(prover.verify().is_err(), "flipped direction bit must fail");
+    }
+
+    #[test]
+    fn f14_1_r2_path_circuit_debug_hides_leaf_and_siblings() {
+        let leaf = F::from(403_001u64);
+        let sib = F::from(403_002u64);
+        let c = PathCircuit {
+            leaf,
+            path: vec![(sib, false), (F::from(403_003u64), true)],
+            expected_root: Some(F::from(403_004u64)),
+        };
+        let f_secrets = [leaf, sib, F::from(403_003u64), F::from(403_004u64)];
+        for rendered in [format!("{:?}", c), format!("{:#?}", c)] {
+            for s in &f_secrets {
+                assert!(
+                    !rendered.contains(&crate::field::field_to_hex(s))
+                        && !rendered.contains(&format!("{:?}", s)),
+                    "private leaf/sibling {:?} leaked in PathCircuit Debug: {}",
+                    s,
+                    rendered
+                );
+            }
+            assert!(rendered.contains("path_len"));
+            assert!(rendered.contains("2"), "path length missing");
+            assert!(rendered.contains(crate::model::REDACTED));
+        }
     }
 }

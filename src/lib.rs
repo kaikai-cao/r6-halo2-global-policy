@@ -9,6 +9,7 @@ pub mod agg_circuit;
 pub mod f12;
 pub mod field;
 pub mod full_circuit;
+pub mod full_key_circuit;
 pub mod model;
 pub mod path_circuit;
 pub mod smt;

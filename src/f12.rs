@@ -19,10 +19,11 @@ use ff::Field;
 use pasta_curves::pallas::Base as F;
 
 use crate::full_circuit::FullWitness;
+use crate::full_key_circuit::FullKeyWitness;
 use crate::model::{
     reg_event, AgentState, Aggregate, EventKind, Oracle, RegistryEvent, ACTION_EXPORT,
 };
-use crate::smt::{agent_leaf as outer_agent_leaf, SparseMerkleTree};
+use crate::smt::{agent_leaf as outer_agent_leaf, SparseMerkleTree, FULL_KEY_BITS};
 use crate::state::{rebuild, StateCommitments, INNER_DEPTH, OUTER_DEPTH};
 
 /// Inner SMT for one Agent, reconstructed from ALL its records (ACTIVE + tombstone).
@@ -41,6 +42,26 @@ pub fn outer_tree_of(oracle: &Oracle) -> SparseMerkleTree {
         let inner = inner_tree_of(agent);
         let cq = agent.aggregate.commitment(agent.aggregate_blinding);
         t.set(t.index_of(&agent.tag), outer_agent_leaf(inner.root(), cq));
+    }
+    t
+}
+
+/// R6.1-B: authoritative full-key inner tree for one Agent.
+pub fn full_inner_tree_of(agent: &AgentState) -> SparseMerkleTree {
+    let mut t = SparseMerkleTree::new_full();
+    for r in &agent.records {
+        t.set_full(&r.id, r.commitment());
+    }
+    t
+}
+
+/// R6.1-B: authoritative full-key outer tree built from all Agents.
+pub fn full_outer_tree_of(oracle: &Oracle) -> SparseMerkleTree {
+    let mut t = SparseMerkleTree::new_full();
+    for agent in oracle.agents.values() {
+        let inner = full_inner_tree_of(agent);
+        let cq = agent.aggregate.commitment(agent.aggregate_blinding);
+        t.set_full(&agent.tag, outer_agent_leaf(inner.root(), cq));
     }
     t
 }
@@ -133,6 +154,112 @@ pub fn build_witness_for_step(
         outer_path,
         old_leaf_override: None,
     }
+}
+
+/// R6.1-B: locate the authoritative full inner root and C_Q for one Agent.
+fn find_full_commitments(rebuilt: &StateCommitments, tag: F) -> (F, F) {
+    let inner = rebuilt
+        .full_inner_roots
+        .iter()
+        .find(|(t, _)| *t == tag)
+        .map(|(_, r)| *r)
+        .expect("agent full inner root must exist");
+    let cq = rebuilt
+        .aggregate_commitments
+        .iter()
+        .find(|(t, _)| *t == tag)
+        .map(|(_, c)| *c)
+        .expect("agent aggregate commitment must exist");
+    (inner, cq)
+}
+
+/// R6.1-B witness for one transition on the authoritative full-key trees.
+///
+/// The legacy `build_witness_for_step()` above is untouched. This builder uses
+/// `new_full()` / `path_full()` on both layers and asserts the resulting roots
+/// against `StateCommitments.full_inner_roots` / `full_global_root`.
+pub fn build_full_key_witness_for_step(
+    before: &Oracle,
+    after: &Oracle,
+    event: &RegistryEvent,
+) -> FullKeyWitness {
+    let tag = event.tag;
+    let st0 = before.agent(&tag).expect("target agent must already exist");
+
+    let inner0 = full_inner_tree_of(st0);
+    let inner_path = inner0.path_full(&event.id);
+    let outer0 = full_outer_tree_of(before);
+    let outer_path = outer0.path_full(&tag);
+    assert_eq!(inner_path.len(), FULL_KEY_BITS);
+    assert_eq!(outer_path.len(), FULL_KEY_BITS);
+
+    let rb_before = rebuild(before);
+    let (inner_root_before, cq_before) = find_full_commitments(&rb_before, tag);
+    assert_eq!(
+        inner0.root(),
+        inner_root_before,
+        "before inner full root must match rebuild"
+    );
+    assert_eq!(
+        cq_before,
+        st0.aggregate.commitment(st0.aggregate_blinding),
+        "before C_Q must match persisted blinding"
+    );
+    assert_eq!(
+        outer0.root(),
+        rb_before.full_global_root,
+        "before outer full root must match rebuild"
+    );
+
+    let (kind, record_epoch_old) = match event.kind {
+        EventKind::Register => (1u64, 0u64),
+        EventKind::Revoke => {
+            let old = st0
+                .records
+                .iter()
+                .find(|r| r.id == event.id && r.tag == event.tag)
+                .expect("record exists for revoke");
+            (2u64, old.epoch)
+        }
+    };
+
+    let st1 = after
+        .agent(&tag)
+        .expect("after state must contain target agent");
+    let inner1 = full_inner_tree_of(st1);
+    let outer1 = full_outer_tree_of(after);
+    let rb_after = rebuild(after);
+    let (inner_root_after, cq_after) = find_full_commitments(&rb_after, tag);
+    assert_eq!(inner1.root(), inner_root_after);
+    assert_eq!(outer1.root(), rb_after.full_global_root);
+    assert_eq!(cq_after, st1.aggregate.commitment(st1.aggregate_blinding));
+
+    FullKeyWitness::new(FullWitness {
+        kind,
+        id: event.id,
+        issuer: event.issuer,
+        tag,
+        action: event.action,
+        budget: event.budget,
+        epoch: event.epoch,
+        c_e_old: st0.aggregate.c_e,
+        c_d_old: st0.aggregate.c_d,
+        c_r_old: st0.aggregate.c_r,
+        b_old: st0.aggregate.b,
+        c_e_new: st1.aggregate.c_e,
+        c_d_new: st1.aggregate.c_d,
+        c_r_new: st1.aggregate.c_r,
+        b_new: st1.aggregate.b,
+        version_old: st0.version,
+        version_new: st1.version,
+        r_q_old: st0.aggregate_blinding,
+        r_q_new: st1.aggregate_blinding,
+        record_epoch_old,
+        record_epoch_new: st1.version,
+        inner_path,
+        outer_path,
+        old_leaf_override: None,
+    })
 }
 
 /// Result of comparing incremental path-fold roots against a full rebuild.

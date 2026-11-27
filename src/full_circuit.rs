@@ -200,6 +200,43 @@ impl FullWitness {
     pub fn global_root_new(&self) -> F {
         SparseMerkleTree::new(OUTER_DEPTH).fold_path(self.agent_leaf_new(), &self.outer_path)
     }
+
+    // ---- R6.1-B: off-circuit full-key helpers ---------------------------
+    //
+    // These do NOT change the legacy 4-level helpers above. They let the same
+    // witness container carry 256-level full-key paths for FullKeyCircuit while
+    // every existing F1.x test keeps using the frozen legacy semantics.
+
+    pub fn full_inner_root_old(&self) -> F {
+        SparseMerkleTree::new_full().fold_path(self.old_leaf_value(), &self.inner_path)
+    }
+    pub fn full_inner_root_new(&self) -> F {
+        SparseMerkleTree::new_full().fold_path(self.new_record_commitment(), &self.inner_path)
+    }
+    pub fn full_agent_leaf_old(&self) -> F {
+        outer_agent_leaf(self.full_inner_root_old(), self.c_q_old())
+    }
+    pub fn full_agent_leaf_new(&self) -> F {
+        outer_agent_leaf(self.full_inner_root_new(), self.c_q_new())
+    }
+    pub fn full_global_root_old(&self) -> F {
+        SparseMerkleTree::new_full().fold_path(self.full_agent_leaf_old(), &self.outer_path)
+    }
+    pub fn full_global_root_new(&self) -> F {
+        SparseMerkleTree::new_full().fold_path(self.full_agent_leaf_new(), &self.outer_path)
+    }
+    pub fn full_instance(&self) -> Vec<F> {
+        vec![
+            self.full_global_root_old(),
+            self.full_global_root_new(),
+            self.event_digest(),
+            F::from(self.version_old),
+            F::from(self.version_new),
+            self.c_q_old(),
+            self.c_q_new(),
+        ]
+    }
+
     pub fn instance(&self) -> Vec<F> {
         vec![
             self.global_root_old(),

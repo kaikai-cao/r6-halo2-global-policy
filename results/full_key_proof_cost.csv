@@ -1,0 +1,3 @@
+scenario,path_depth,k,keygen_ms,prove_ms,verify_ms,proof_bytes
+REGISTER,256,17,178491,75145,836,10240
+REVOKE,256,17,178491,75855,839,10240

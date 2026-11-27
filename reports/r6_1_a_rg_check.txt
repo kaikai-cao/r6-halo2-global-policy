@@ -1,0 +1,39 @@
+﻿Command requested by task: rg "index_of|INNER_DEPTH|OUTER_DEPTH|SparseMerkleTree" src
+NOTE: rg is not installed in this Git Bash; PowerShell Select-String used as equivalent.
+
+=== Files containing symbols (hit counts) ===
+D:\Research\r6-halo2-global-policy\src\bin\bench.rs: 8 hits
+D:\Research\r6-halo2-global-policy\src\f12.rs: 16 hits
+D:\Research\r6-halo2-global-policy\src\full_circuit.rs: 62 hits
+D:\Research\r6-halo2-global-policy\src\path_circuit.rs: 5 hits
+D:\Research\r6-halo2-global-policy\src\smt.rs: 23 hits
+D:\Research\r6-halo2-global-policy\src\state.rs: 19 hits
+
+=== state.rs authoritative state path (rebuild/verify) key API ===
+L52: /// representation (`new_full()`), so ids/tags sharing low bits no longer
+L58: let mut outer_full = SparseMerkleTree::new_full();
+L59: let mut outer_legacy = SparseMerkleTree::new(OUTER_DEPTH);
+L66: let mut inner_full = SparseMerkleTree::new_full();
+L67: let mut inner_legacy = SparseMerkleTree::new(INNER_DEPTH);
+L69: inner_full.set_full(&record.id, record.commitment());
+L70: inner_legacy.set(inner_legacy.index_of(&record.id), record.commitment());
+L77: outer_full.set_full(&tag, agent_leaf(inner_root_full, c_q));
+L79: outer_legacy.index_of(&tag),
+L102: let leaf = outer.get_full(&tag);
+L103: let mut inner = SparseMerkleTree::new_full();
+L105: inner.set_full(&record.id, record.commitment());
+L111: && outer.root() == outer.fold_path(v, &outer.path_full(&tag))
+L137: let mut outer = SparseMerkleTree::new(OUTER_DEPTH);
+L141: outer.index_of(&agent.tag),
+L164: let mut outer = SparseMerkleTree::new(OUTER_DEPTH);
+L166: outer.index_of(&st.tag),
+L177: let mut outer = SparseMerkleTree::new_full();
+L180: outer.set_full(
+L214: let mut inner = SparseMerkleTree::new_full();
+L216: inner.set_full(&record.id, record.commitment());
+L231: let v1 = inner.get_full(&id1).expect("id 1 leaf");
+L232: let v17 = inner.get_full(&id17).expect("id 17 leaf");
+L234: let p1 = inner.path_full(&id1);
+L235: let p17 = inner.path_full(&id17);
+L241: let mut legacy = SparseMerkleTree::new(INNER_DEPTH);
+L243: legacy.set(legacy.index_of(&record.id), record.commitment());

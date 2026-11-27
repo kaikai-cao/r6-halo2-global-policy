@@ -16,6 +16,11 @@
 //!   uses the COMPLETE canonical 32-byte Pallas Base representation as the
 //!   leaf key and every one of its 256 bits as Merkle path material. It has
 //!   no low-bit truncation and is what the host-side state layer uses.
+//!
+//! R6.1-A.1 — Addressing-mode enforcement:
+//!   The two APIs now carry an explicit tree mode plus structural checks.
+//!   A legacy low-bit tree can no longer be passed to the full-key API (and
+//!   vice versa), even when a particular key happens to encode identically.
 
 use std::collections::HashMap;
 
@@ -43,6 +48,14 @@ pub type FullKey = [u8; 32];
 
 /// Number of path bits in the full canonical representation (32 bytes * 8).
 pub const FULL_KEY_BITS: usize = 256;
+
+/// Explicit addressing mode. R6.1-A.1: never infer this from `depth` alone —
+/// a caller may mutate the public `depth`/`slots` fields after construction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TreeMode {
+    LegacyIndex,
+    FullCanonical,
+}
 
 /// Convert a field element to its complete canonical byte key.
 pub fn full_key(x: &F) -> FullKey {
@@ -86,6 +99,7 @@ fn high_bits_match(a: &FullKey, b: &FullKey, height: usize, depth: usize) -> boo
 pub struct SparseMerkleTree {
     pub depth: usize,
     pub slots: usize, // legacy only; 0 for full-key trees
+    mode: TreeMode,
     leaves: HashMap<FullKey, F>,
     empty: Vec<F>, // empty[d] = root hash of an empty subtree at height d
 }
@@ -116,6 +130,7 @@ impl SparseMerkleTree {
         Self {
             depth,
             slots,
+            mode: TreeMode::LegacyIndex,
             leaves: HashMap::new(),
             empty,
         }
@@ -132,24 +147,58 @@ impl SparseMerkleTree {
         Self {
             depth,
             slots: 0,
+            mode: TreeMode::FullCanonical,
             leaves: HashMap::new(),
             empty,
         }
     }
 
-    // ---- Full-key API (R6.1-A) -------------------------------------------
+    // ---- R6.1-A.1: explicit mode + structural invariant checks ----------
+
+    /// True only for a structurally intact full-canonical-key tree.
+    /// The public `depth`/`slots` fields are checked as well as the explicit
+    /// mode, so a mutated tree cannot masquerade as a full-key tree.
+    pub(crate) fn is_full_key_tree(&self) -> bool {
+        self.mode == TreeMode::FullCanonical
+            && self.depth == FULL_KEY_BITS
+            && self.slots == 0
+            && self.empty.len() == FULL_KEY_BITS + 1
+    }
+
+    /// True only for a structurally intact legacy low-bit-index tree.
+    /// Companion guard for the retained circuit-compatible API.
+    pub(crate) fn is_legacy_tree(&self) -> bool {
+        if self.mode != TreeMode::LegacyIndex || self.depth >= 64 {
+            return false;
+        }
+        self.slots == (1usize << self.depth) && self.empty.len() == self.depth + 1
+    }
+
+    // ---- Full-key API (R6.1-A / guarded in R6.1-A.1) ---------------------
 
     pub fn set_full(&mut self, key: &F, value: F) {
+        assert!(
+            self.is_full_key_tree(),
+            "full-key API requires an intact FullCanonical tree"
+        );
         self.leaves.insert(full_key(key), value);
     }
 
     pub fn get_full(&self, key: &F) -> Option<F> {
+        assert!(
+            self.is_full_key_tree(),
+            "full-key API requires an intact FullCanonical tree"
+        );
         self.leaves.get(&full_key(key)).copied()
     }
 
     /// Complete sibling path for a full canonical key (root-side first).
     /// Each entry is (sibling, bit) where `bit` is the key bit at that level.
     pub fn path_full(&self, key: &F) -> Vec<(F, bool)> {
+        assert!(
+            self.is_full_key_tree(),
+            "full-key API requires an intact FullCanonical tree"
+        );
         self.path_of_key(&full_key(key))
     }
 
@@ -164,6 +213,10 @@ impl SparseMerkleTree {
     /// canonical representation. NOTE: collisions for ids sharing low bits
     /// (1 and 17 both map to 1 at depth 4). Kept only for the Halo2 circuit.
     pub fn index_of(&self, id: &F) -> usize {
+        assert!(
+            self.is_legacy_tree(),
+            "legacy API requires an intact LegacyIndex tree"
+        );
         let repr = id.to_repr();
         let bytes = repr.as_ref();
         let mut value = 0usize;
@@ -178,15 +231,27 @@ impl SparseMerkleTree {
     }
 
     pub fn set(&mut self, index: usize, value: F) {
+        assert!(
+            self.is_legacy_tree(),
+            "legacy API requires an intact LegacyIndex tree"
+        );
         assert!(index < self.slots, "index out of range");
         self.leaves.insert(index_key(index), value);
     }
 
     pub fn get(&self, index: usize) -> Option<F> {
+        assert!(
+            self.is_legacy_tree(),
+            "legacy API requires an intact LegacyIndex tree"
+        );
         self.leaves.get(&index_key(index)).copied()
     }
 
     pub fn path(&self, index: usize) -> Vec<(F, bool)> {
+        assert!(
+            self.is_legacy_tree(),
+            "legacy API requires an intact LegacyIndex tree"
+        );
         assert!(index < self.slots, "index out of range");
         self.path_of_key(&index_key(index))
     }
@@ -441,5 +506,89 @@ mod tests {
         assert_eq!(full.get_full(&key), Some(F::from(999u64)));
         let root = full.root();
         assert_eq!(root, full.fold_path(F::from(999u64), &full.path_full(&key)));
+    }
+
+    // ---- R6.1-A.1: addressing-mode guards -------------------------------
+
+    #[test]
+    fn r6_1_a_1_mode_flags_are_explicit() {
+        let legacy = SparseMerkleTree::new(4);
+        assert!(legacy.is_legacy_tree());
+        assert!(!legacy.is_full_key_tree());
+
+        let full = SparseMerkleTree::new_full();
+        assert!(full.is_full_key_tree());
+        assert!(!full.is_legacy_tree());
+    }
+
+    #[test]
+    #[should_panic(expected = "full-key API requires an intact FullCanonical tree")]
+    fn r6_1_a_1_t3_set_full_rejects_legacy_tree() {
+        let mut legacy = SparseMerkleTree::new(4);
+        legacy.set_full(&F::from(7u64), F::from(99u64));
+    }
+
+    #[test]
+    #[should_panic(expected = "full-key API requires an intact FullCanonical tree")]
+    fn r6_1_a_1_t3_get_full_rejects_legacy_tree() {
+        let legacy = SparseMerkleTree::new(4);
+        let _ = legacy.get_full(&F::from(7u64));
+    }
+
+    #[test]
+    #[should_panic(expected = "full-key API requires an intact FullCanonical tree")]
+    fn r6_1_a_1_t3_path_full_rejects_legacy_tree() {
+        let legacy = SparseMerkleTree::new(4);
+        let _ = legacy.path_full(&F::from(7u64));
+    }
+
+    #[test]
+    #[should_panic(expected = "legacy API requires an intact LegacyIndex tree")]
+    fn r6_1_a_1_t4_index_of_rejects_full_tree() {
+        let full = SparseMerkleTree::new_full();
+        let _ = full.index_of(&F::from(7u64));
+    }
+
+    #[test]
+    #[should_panic(expected = "legacy API requires an intact LegacyIndex tree")]
+    fn r6_1_a_1_t4_set_rejects_full_tree() {
+        let mut full = SparseMerkleTree::new_full();
+        full.set(7, F::from(99u64));
+    }
+
+    #[test]
+    #[should_panic(expected = "legacy API requires an intact LegacyIndex tree")]
+    fn r6_1_a_1_t4_get_rejects_full_tree() {
+        let full = SparseMerkleTree::new_full();
+        let _ = full.get(7);
+    }
+
+    #[test]
+    #[should_panic(expected = "legacy API requires an intact LegacyIndex tree")]
+    fn r6_1_a_1_t4_path_rejects_full_tree() {
+        let full = SparseMerkleTree::new_full();
+        let _ = full.path(7);
+    }
+
+    #[test]
+    fn r6_1_a_1_t5_mutated_depth_invalidates_full_mode() {
+        let mut full = SparseMerkleTree::new_full();
+        full.set_full(&F::from(7u64), F::from(99u64));
+        assert!(full.is_full_key_tree());
+
+        // `depth` is a public field; mutating it must not preserve the claim
+        // that this is an intact full-canonical-key tree.
+        full.depth = 4;
+        assert!(!full.is_full_key_tree());
+        assert!(!full.is_legacy_tree(), "mode is still FullCanonical");
+    }
+
+    #[test]
+    #[should_panic(expected = "full-key API requires an intact FullCanonical tree")]
+    fn r6_1_a_1_t5_mutated_depth_blocks_full_api() {
+        let mut full = SparseMerkleTree::new_full();
+        full.set_full(&F::from(7u64), F::from(99u64));
+        full.depth = 4;
+        let _ = full.path_full(&F::from(7u64));
     }
 }

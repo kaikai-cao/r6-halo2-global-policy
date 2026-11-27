@@ -97,7 +97,15 @@ pub fn rebuild(oracle: &Oracle) -> StateCommitments {
 
 /// Verify that an Agent leaf opens to the given (inner_root, C_Q) at its tag.
 /// R6.1-A: uses the same complete-key rule as `rebuild()` on both layers.
+/// R6.1-A.1: the outer tree must also carry an intact full-key mode; a legacy
+/// tree is rejected with `false` (not a panic) before any full-key lookup.
 pub fn verify_agent_leaf_opening(outer: &SparseMerkleTree, agent: &AgentState, c_q: F) -> bool {
+    // R6.1-A.1: a legacy low-bit tree may encode a small tag identically to a
+    // full-canonical key. Reject it before any full-key query so this function
+    // returns `false` instead of panicking on the API's mode assertion.
+    if !outer.is_full_key_tree() {
+        return false;
+    }
     let tag = agent.tag;
     let leaf = outer.get_full(&tag);
     let mut inner = SparseMerkleTree::new_full();
@@ -118,6 +126,7 @@ pub fn verify_agent_leaf_opening(outer: &SparseMerkleTree, agent: &AgentState, c
 mod tests {
     use super::*;
     use crate::model::{reg_event, revoke_event, ACTION_EXPORT};
+    use crate::smt::FULL_KEY_BITS;
 
     #[test]
     fn c_global_root_binding_consistency() {
@@ -306,6 +315,116 @@ mod tests {
             assert!(rendered.contains("aggregate_commitments_len"));
             assert!(rendered.contains("full_inner_roots_len"));
             assert!(rendered.contains(crate::model::REDACTED));
+        }
+    }
+
+    // ---- R6.1-A.1: full-key verifier mode boundary ----------------------
+
+    #[test]
+    fn r6_1_a_1_t1_legacy_tree_cannot_masquerade_as_full_key_tree() {
+        let mut o = Oracle::new();
+        let e = reg_event(1, 10, 7, ACTION_EXPORT, 20, 0);
+        o.register(&e, e.digest()).unwrap();
+
+        let c = rebuild(&o);
+        let tag = F::from(7u64);
+        let st = o.agent(&tag).unwrap();
+        let c_q = o.commitment_of(tag);
+        let leaf = agent_leaf(c.full_inner_roots[0].1, c_q);
+
+        // Explicit attack: F::from(7)'s canonical full key equals index_key(7).
+        // A legacy 4-level tree can therefore hold the Agent leaf computed
+        // from the authoritative full inner root, but it is not a full-key tree.
+        let mut legacy = SparseMerkleTree::new(OUTER_DEPTH);
+        legacy.set(legacy.index_of(&tag), leaf);
+        let idx = legacy.index_of(&tag);
+        assert_eq!(
+            legacy.root(),
+            legacy.fold_path(leaf, &legacy.path(idx)),
+            "legacy tree itself must be internally consistent"
+        );
+
+        assert!(
+            !verify_agent_leaf_opening(&legacy, st, c_q),
+            "legacy tree must be rejected, not accepted via key-encoding coincidence"
+        );
+    }
+
+    #[test]
+    fn r6_1_a_1_t2_full_key_tree_still_verifies() {
+        let mut o = Oracle::new();
+        let e = reg_event(1, 10, 7, ACTION_EXPORT, 20, 0);
+        o.register(&e, e.digest()).unwrap();
+        let c = rebuild(&o);
+        let tag = F::from(7u64);
+        let st = o.agent(&tag).unwrap();
+        let c_q = o.commitment_of(tag);
+
+        let mut outer = SparseMerkleTree::new_full();
+        outer.set_full(&tag, agent_leaf(c.full_inner_roots[0].1, c_q));
+        assert_eq!(outer.root(), c.full_global_root);
+        assert!(verify_agent_leaf_opening(&outer, st, c_q));
+    }
+
+    #[test]
+    fn r6_1_a_1_t5_mutated_outer_tree_is_rejected_without_panic() {
+        let mut o = Oracle::new();
+        let e = reg_event(1, 10, 7, ACTION_EXPORT, 20, 0);
+        o.register(&e, e.digest()).unwrap();
+        let c = rebuild(&o);
+        let tag = F::from(7u64);
+        let st = o.agent(&tag).unwrap();
+        let c_q = o.commitment_of(tag);
+
+        let mut outer = SparseMerkleTree::new_full();
+        outer.set_full(&tag, agent_leaf(c.full_inner_roots[0].1, c_q));
+        assert!(verify_agent_leaf_opening(&outer, st, c_q));
+
+        outer.depth = OUTER_DEPTH;
+        assert!(!outer.is_full_key_tree());
+        assert!(
+            !verify_agent_leaf_opening(&outer, st, c_q),
+            "corrupted mode must return false, not panic"
+        );
+    }
+
+    #[test]
+    fn r6_1_a_1_t6_two_colliding_agents_through_rebuild() {
+        let mut o = Oracle::new();
+        // Tags 1 and 17 share the low 4 bits (1 mod 16 == 17 mod 16).
+        let e1 = reg_event(1, 10, 1, ACTION_EXPORT, 30, 0);
+        // New Agent starts at version 0, independent of the other Agent's version.
+        let e2 = reg_event(2, 11, 17, ACTION_EXPORT, 30, 0);
+        o.register(&e1, e1.digest()).unwrap();
+        o.register(&e2, e2.digest()).unwrap();
+
+        let c = rebuild(&o);
+        let tags = [F::from(1u64), F::from(17u64)];
+        let mut outer = SparseMerkleTree::new_full();
+        for &tag in &tags {
+            assert!(o.agent(&tag).is_some(), "agent tag {:?} must exist", tag);
+            let (_, inner_root) = c
+                .full_inner_roots
+                .iter()
+                .find(|(t, _)| *t == tag)
+                .expect("full inner root present");
+            let c_q = o.commitment_of(tag);
+            outer.set_full(&tag, agent_leaf(*inner_root, c_q));
+        }
+
+        assert_eq!(outer.leaf_count(), 2, "both colliding Agents must coexist");
+        assert_eq!(outer.root(), c.full_global_root);
+
+        for &tag in &tags {
+            let leaf = outer.get_full(&tag).expect("Agent leaf present");
+            let path = outer.path_full(&tag);
+            assert_eq!(path.len(), FULL_KEY_BITS);
+            assert_eq!(
+                outer.fold_path(leaf, &path),
+                c.full_global_root,
+                "full path for tag {:?} must fold to rebuild root",
+                tag
+            );
         }
     }
 }

@@ -1,0 +1,17 @@
+   Compiling r6f-halo2-state-transition v0.1.0 (D:\Research\r6-f-halo2-state-transition)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.05s
+     Running unittests src\lib.rs (target\debug\deps\r6f_halo2_state_transition-3815899058be7884.exe)
+
+running 3 tests
+test field::tests::domain_tags_are_distinct ... ok
+test stage_a::stage_a_poseidon_chip_and_mock_prover ... ok
+test stage_a::stage_a_real_proof_roundtrip ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.53s
+
+   Doc-tests r6f_halo2_state_transition
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

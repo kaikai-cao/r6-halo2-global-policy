@@ -1,0 +1,15 @@
+metric,value,unit
+circuit,FullCircuit (single-step REGISTER),-
+depth_inner,4,layers (16 slots)
+depth_outer,4,layers (16 slots)
+K,14,log2 domain size
+domain_size,16384,rows
+gate_polynomials_approx,24,count (pinned CS debug parse)
+num_advice_columns,41,count
+num_fixed_columns,12,count
+num_selectors,11,count
+instance_len,7,public field elements
+keygen_ms,41144,milliseconds (release)
+prove_ms,17532,milliseconds (release)
+verify_ms,296,milliseconds (release)
+proof_bytes,8928,bytes

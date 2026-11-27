@@ -1,0 +1,47 @@
+=== DATE ===
+Fri Nov 27 15:20:28     2026
+=== rustc ===
+rustc 1.98.1 (48a229cea 2026-09-01)
+=== cargo ===
+cargo 1.98.1 (797e8a9bc 2026-08-05)
+=== rustup active ===
+stable-x86_64-pc-windows-gnu (default)
+=== dependency versions (Cargo.lock) ===
+name = "blake2b_simd"
+version = "1.0.5"
+name = "ff"
+version = "0.14.0"
+name = "group"
+version = "0.14.0"
+name = "halo2_gadgets"
+version = "0.6.0"
+name = "halo2_poseidon"
+version = "0.2.0"
+name = "halo2_proofs"
+version = "0.4.0"
+name = "pasta_curves"
+version = "0.6.0"
+name = "rand"
+version = "0.10.4"
+=== Cargo.toml ===
+[package]
+name = "r6f-halo2-state-transition"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "R6-F1: single-step Halo2 authorization state-transition prototype (no recursion)"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+halo2_proofs = { version = "=0.4.0", default-features = false, features = ["batch", "floor-planner-v1-legacy-pdqsort"] }
+halo2_gadgets = { version = "=0.6.0", default-features = false }
+halo2_poseidon = "=0.2.0"
+pasta_curves = { version = "=0.6.0", features = ["glv"] }
+ff = "0.14"
+group = "0.14"
+rand = { version = "0.10", features = ["sys_rng", "std_rng"] }
+rand_core = "0.10"
+blake2b_simd = { version = "1", default-features = false, features = ["std"] }
+
+[profile.release]
+opt-level = 3

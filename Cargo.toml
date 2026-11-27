@@ -1,0 +1,21 @@
+[package]
+name = "r6f-halo2-state-transition"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "R6-F1: single-step Halo2 authorization state-transition prototype (no recursion)"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+halo2_proofs = { version = "=0.4.0", default-features = false, features = ["batch", "floor-planner-v1-legacy-pdqsort"] }
+halo2_gadgets = { version = "=0.6.0", default-features = false }
+halo2_poseidon = "=0.2.0"
+pasta_curves = { version = "=0.6.0", features = ["glv"] }
+ff = "0.14"
+group = "0.14"
+rand = { version = "0.10", features = ["sys_rng", "std_rng"] }
+rand_core = "0.10"
+blake2b_simd = { version = "1", default-features = false, features = ["std"] }
+
+[profile.release]
+opt-level = 3

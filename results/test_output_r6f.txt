@@ -1,0 +1,202 @@
+warning: unused imports: `Fixed` and `dev::MockProver`
+  --> src\agg_circuit.rs:15:5
+   |
+15 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+...
+18 |         Fixed, Instance, Selector, TableColumn,
+   |         ^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `ACTION_DELETE`
+  --> src\agg_circuit.rs:24:20
+   |
+24 | use crate::model::{ACTION_DELETE, ACTION_EXPORT, BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED};
+   |                    ^^^^^^^^^^^^^
+
+warning: unused import: `dev::MockProver`
+  --> src\full_circuit.rs:26:5
+   |
+26 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+
+warning: unused import: `dev::MockProver`
+  --> src\path_circuit.rs:19:5
+   |
+19 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+
+warning: unused import: `crate::smt::SparseMerkleTree`
+  --> src\path_circuit.rs:27:5
+   |
+27 | use crate::smt::SparseMerkleTree;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `Fixed` and `dev::MockProver`
+  --> src\transition_circuit.rs:27:5
+   |
+27 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+...
+30 |         Fixed, Instance, Selector, TableColumn,
+   |         ^^^^^
+
+warning: unused import: `ACTION_EXPORT`
+  --> src\transition_circuit.rs:38:44
+   |
+38 |     Aggregate, GrantRecord, RegistryEvent, ACTION_EXPORT,
+   |                                            ^^^^^^^^^^^^^
+
+warning: function `witness_register` is never used
+   --> src\agg_circuit.rs:270:4
+    |
+270 | fn witness_register(c_e_old: u64, c_d_old: u64, b_old: u64, budget: u64, action: u64) -> AggWitness {
+    |    ^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `instance_of` is never used
+   --> src\agg_circuit.rs:283:4
+    |
+283 | fn instance_of(w: &AggWitness) -> Vec<Vec<F>> {
+    |    ^^^^^^^^^^^
+
+warning: fields `root_cell`, `input`, and `const_col` are never read
+   --> src\full_circuit.rs:125:5
+    |
+109 | pub struct FullConfig {
+    |            ---------- fields in this struct
+...
+125 |     root_cell: Column<Advice>,
+    |     ^^^^^^^^^
+126 |     input: Column<Advice>,
+    |     ^^^^^
+127 |     const_col: Column<Fixed>,
+    |     ^^^^^^^^^
+    |
+    = note: `FullConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: function `node_hash` is never used
+  --> src\path_circuit.rs:31:4
+   |
+31 | fn node_hash(left: F, right: F) -> F {
+   |    ^^^^^^^^^
+
+warning: field `input` is never read
+   --> src\transition_circuit.rs:167:5
+    |
+156 | pub struct StepConfig {
+    |            ---------- field in this struct
+...
+167 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `StepConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: unused import: `Fixed`
+  --> src\agg_circuit.rs:18:9
+   |
+18 |         Fixed, Instance, Selector, TableColumn,
+   |         ^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Fixed`
+  --> src\transition_circuit.rs:30:9
+   |
+30 |         Fixed, Instance, Selector, TableColumn,
+   |         ^^^^^
+
+warning: fields `root_cell`, `input`, and `const_col` are never read
+   --> src\full_circuit.rs:125:5
+    |
+109 | pub struct FullConfig {
+    |            ---------- fields in this struct
+...
+125 |     root_cell: Column<Advice>,
+    |     ^^^^^^^^^
+126 |     input: Column<Advice>,
+    |     ^^^^^
+127 |     const_col: Column<Fixed>,
+    |     ^^^^^^^^^
+    |
+    = note: `FullConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `r6f-halo2-state-transition` (lib) generated 12 warnings (run `cargo fix --lib -p r6f-halo2-state-transition` to apply 7 suggestions)
+warning: `r6f-halo2-state-transition` (lib test) generated 5 warnings (2 duplicates) (run `cargo fix --lib -p r6f-halo2-state-transition --tests` to apply 2 suggestions)
+warning: unused import: `ff::Field`
+ --> src\bin\bench.rs:4:5
+  |
+4 | use ff::Field;
+  |     ^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `r6f-halo2-state-transition` (bin "bench" test) generated 1 warning (run `cargo fix --bin "bench" -p r6f-halo2-state-transition --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.26s
+     Running unittests src\lib.rs (target\debug\deps\r6f_halo2_state_transition-3815899058be7884.exe)
+
+running 44 tests
+test field::tests::domain_tags_are_distinct ... ok
+test agg_circuit::tests::d1a_tampered_instance_rejected ... ok
+test agg_circuit::tests::d1a_bad_kind_rejected ... ok
+test agg_circuit::tests::d1a_bad_action_rejected ... ok
+test agg_circuit::tests::d1a_budget_overflow_rejected ... ok
+test agg_circuit::tests::d1a_mutual_exclusion_rejected ... ok
+test agg_circuit::tests::d1a_valid_register_export_passes ... ok
+test agg_circuit::tests::d1a_valid_revoke_export_passes ... ok
+test agg_circuit::tests::d1a_version_discontinuity_rejected ... ok
+test model::tests::b_duplicate_grant_id_rejected_including_tombstone ... ok
+test model::tests::b_tampered_budget_with_original_digest_rejected ... ok
+test model::tests::b_commitments_bind_all_fields ... ok
+test agg_circuit::tests::d1a_budget_field_witness_rejected ... ok
+test model::tests::b_two_budgets_60_second_rejected ... ok
+test model::tests::b_two_budgets_30_aggregate_60 ... ok
+test model::tests::b_revoke_binds_old_leaf_and_updates_aggregate ... ok
+test model::tests::b_two_issuers_export_and_delete_mutually_exclusive ... ok
+test model::tests::b_unauthorized_revoke_rejected ... ok
+test smt::tests::c_domain_separation_node_vs_agent ... ok
+test smt::tests::c_empty_root_and_single_leaf ... ok
+test state::tests::c_global_root_binding_consistency ... ok
+test state::tests::c_agent_leaf_opening_verifies ... ok
+test state::tests::c_oracle_vs_smt_after_revoke_with_tombstone ... ok
+test full_circuit::tests::d_full_off_circuit_roots_match_rebuild ... ok
+test smt::tests::c_path_matches_root_after_updates ... ok
+test stage_a::stage_a_poseidon_chip_and_mock_prover ... ok
+test path_circuit::tests::d2_tampered_root_rejected ... ok
+test path_circuit::tests::d2_tampered_bit_rejected ... ok
+test path_circuit::tests::d2_path_folding_matches_off_circuit ... ok
+test transition_circuit::tests::d1b_register_commitments_match_off_circuit ... ok
+test transition_circuit::tests::d1b_tampered_event_digest_rejected ... ok
+test full_circuit::attack_tests::d_t04_tampered_event_digest_rejected ... ok
+test full_circuit::attack_tests::d_t02_tampered_old_root_rejected ... ok
+test full_circuit::attack_tests::d_t01_valid_instance_passes ... ok
+test full_circuit::attack_tests::d_t05_tampered_version_old_rejected ... ok
+test full_circuit::attack_tests::d_t03_tampered_new_root_rejected ... ok
+test full_circuit::revoke_tests::d_revoke_wrong_old_leaf_rejected ... ok
+test full_circuit::revoke_tests::d_revoke_mockprover_passes ... ok
+test full_circuit::attack_tests::d_t06_tampered_cq_old_rejected ... ok
+test full_circuit::attack_tests::d_t07_tampered_inner_path_bit_rejected ... ok
+test full_circuit::tests::d_full_register_mockprover_passes ... ok
+test full_circuit::attack_tests::d_t08_tampered_outer_path_sibling_rejected ... ok
+test stage_a::stage_a_real_proof_roundtrip ... ok
+test full_circuit::real_proof_tests::d_full_real_proof_roundtrip has been running for over 60 seconds
+test full_circuit::real_proof_tests::d_full_real_proof_roundtrip ... ok
+
+test result: ok. 44 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 728.29s
+
+     Running unittests src\bin\bench.rs (target\debug\deps\bench-55937d8f68d30935.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests r6f_halo2_state_transition
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+TEST_EXIT=0

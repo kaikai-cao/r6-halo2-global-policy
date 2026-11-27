@@ -1,0 +1,1 @@
+N=1,K=14,domain_size=16384,gate_polynomials=24,keygen_ms=41144,prove_ms=17532,verify_ms=296,proof_bytes=8928,instance_len=7

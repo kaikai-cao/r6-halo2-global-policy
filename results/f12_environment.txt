@@ -1,0 +1,27 @@
+=== F1.2 ENVIRONMENT (captured 2026-11-27 16:33:44    ) ===
+--- rustc ---
+rustc 1.98.1 (48a229cea 2026-09-01)
+--- cargo ---
+cargo 1.98.1 (797e8a9bc 2026-08-05)
+--- rustup active ---
+stable-x86_64-pc-windows-gnu (default)
+--- OS ---
+MINGW64_NT-10.0-26320 DESKTOP-GMELEIR 3.6.9-b4195d69.x86_64 2026-06-06 17:49 UTC x86_64 Msys
+--- CPU ---
+model name	: Intel(R) Core(TM) i7-14700
+--- Memory ---
+MemTotal:       33233716 kB
+--- RAYON_NUM_THREADS ---
+(unset, default)
+--- dependency versions (Cargo.lock) ---
+blake2b_simd 1.0.5
+ff 0.14.0
+group 0.14.0
+halo2_gadgets 0.6.0
+halo2_poseidon 0.2.0
+halo2_proofs 0.4.0
+pasta_curves 0.6.0
+rand 0.10.4
+--- release profile ---
+[profile.release]
+opt-level = 3

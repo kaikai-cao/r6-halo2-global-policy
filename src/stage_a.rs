@@ -14,9 +14,7 @@ use halo2_gadgets::poseidon::{
 use halo2_proofs::{
     circuit::{Layouter, SimpleFloorPlanner, Value},
     dev::MockProver,
-    plonk::{
-        Advice, Circuit, Column, ConstraintSystem, Error, Instance,
-    },
+    plonk::{Advice, Circuit, Column, ConstraintSystem, Error, Instance},
 };
 use pasta_curves::pallas::Base as F;
 
@@ -44,10 +42,22 @@ impl Circuit<F> for PoseidonCircuit {
     }
 
     fn configure(meta: &mut ConstraintSystem<F>) -> Self::Config {
-        let state = [meta.advice_column(), meta.advice_column(), meta.advice_column()];
+        let state = [
+            meta.advice_column(),
+            meta.advice_column(),
+            meta.advice_column(),
+        ];
         let input = meta.advice_column();
-        let rc_a = [meta.fixed_column(), meta.fixed_column(), meta.fixed_column()];
-        let rc_b = [meta.fixed_column(), meta.fixed_column(), meta.fixed_column()];
+        let rc_a = [
+            meta.fixed_column(),
+            meta.fixed_column(),
+            meta.fixed_column(),
+        ];
+        let rc_b = [
+            meta.fixed_column(),
+            meta.fixed_column(),
+            meta.fixed_column(),
+        ];
         let instance = meta.instance_column();
         meta.enable_constant(rc_b[0]);
         meta.enable_equality(instance);
@@ -55,10 +65,12 @@ impl Circuit<F> for PoseidonCircuit {
         for col in state {
             meta.enable_equality(col);
         }
-        let poseidon = Pow5Chip::configure::<P128Pow5T3>(
-            meta, state, input, rc_a, rc_b,
-        );
-        PoseidonConfig { poseidon, input, instance }
+        let poseidon = Pow5Chip::configure::<P128Pow5T3>(meta, state, input, rc_a, rc_b);
+        PoseidonConfig {
+            poseidon,
+            input,
+            instance,
+        }
     }
 
     fn synthesize(
@@ -81,18 +93,8 @@ impl Circuit<F> for PoseidonCircuit {
                     config.input,
                     0,
                 )?;
-                let a = region.assign_advice(
-                    || "a",
-                    config.input,
-                    1,
-                    || self.inputs[0],
-                )?;
-                let b = region.assign_advice(
-                    || "b",
-                    config.input,
-                    2,
-                    || self.inputs[1],
-                )?;
+                let a = region.assign_advice(|| "a", config.input, 1, || self.inputs[0])?;
+                let b = region.assign_advice(|| "b", config.input, 2, || self.inputs[1])?;
                 Ok([d, a, b])
             },
         )?;
@@ -116,12 +118,17 @@ fn stage_a_poseidon_chip_and_mock_prover() {
     // instance[0] = expected output, instance[1] = D_NODE tag.
     let instance = vec![vec![expected, d_node()]];
     let prover = MockProver::run(10, &circuit, instance).expect("MockProver::run");
-    prover.verify().expect("MockProver must pass for a valid Poseidon witness");
+    prover
+        .verify()
+        .expect("MockProver must pass for a valid Poseidon witness");
 
     // A tampered public output must fail MockProver.
     let bad_instance = vec![vec![expected + F::ONE, d_node()]];
     let bad = MockProver::run(10, &circuit, bad_instance).expect("MockProver::run");
-    assert!(bad.verify().is_err(), "tampered output must fail the circuit");
+    assert!(
+        bad.verify().is_err(),
+        "tampered output must fail the circuit"
+    );
 }
 
 #[test]
@@ -166,8 +173,7 @@ fn stage_a_real_proof_roundtrip() {
     let strategy = SingleVerifier::new(&params);
     let mut reader = Blake2bRead::init(&proof[..]);
     assert!(
-        verify_proof(&params, &pk.get_vk(), strategy, &all_instances, &mut reader)
-            .is_ok(),
+        verify_proof(&params, &pk.get_vk(), strategy, &all_instances, &mut reader).is_ok(),
         "valid proof must verify"
     );
 

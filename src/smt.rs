@@ -54,7 +54,14 @@ impl SparseMerkleTree {
         }
     }
 
-    /// Deterministic leaf index from a field id: low `depth` bits of its repr.
+    /// Deterministic leaf index from a field id.
+    ///
+    /// Canonical rule (also enforced in the Halo2 circuit by a 64-bit
+    /// little-endian decomposition): take the low `depth` bits of the field
+    /// element's canonical byte representation, where byte 0 contributes
+    /// bits 0..8, byte 1 contributes bits 8..16, and so on. For depth 4 the
+    /// index is `id mod 16`. In `path()` the level-`i` direction bit is
+    /// `(index >> i) & 1` (bottom-up, leaf partner first).
     pub fn index_of(&self, id: &F) -> usize {
         let repr = id.to_repr();
         let bytes = repr.as_ref();
@@ -63,6 +70,11 @@ impl SparseMerkleTree {
             value = (value << 8) | usize::from(*byte);
         }
         value & (self.slots - 1)
+    }
+
+    /// Direction bit at a bottom-up Merkle level for a canonical index.
+    pub fn index_bit(index: usize, level: usize) -> bool {
+        ((index >> level) & 1) == 1
     }
 
     pub fn set(&mut self, index: usize, value: F) {
@@ -91,7 +103,7 @@ impl SparseMerkleTree {
         for level in 0..self.depth {
             let sibling_index = if idx % 2 == 0 { idx + 1 } else { idx - 1 };
             let sibling = self.root_subtree(level, sibling_index);
-            let bit = idx % 2 == 1; // true => leaf is right child
+            let bit = Self::index_bit(idx, 0); // true => leaf is right child
             path.push((sibling, bit));
             idx /= 2;
         }
@@ -154,6 +166,17 @@ mod tests {
         }
         // non-membership: an empty leaf folds back to the same root
         assert_eq!(t.root(), t.fold_path(F::ZERO, &t.path(9)));
+    }
+
+    #[test]
+    fn c_path_bits_follow_canonical_index() {
+        let t = SparseMerkleTree::new(4);
+        for index in 0..t.slots {
+            let path = t.path(index);
+            for (level, (_, bit)) in path.iter().enumerate() {
+                assert_eq!(*bit, SparseMerkleTree::index_bit(index, level));
+            }
+        }
     }
 
     #[test]

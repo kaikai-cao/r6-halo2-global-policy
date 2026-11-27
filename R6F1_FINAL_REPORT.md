@@ -137,8 +137,8 @@ test result: ok.
 
 - **D1b soundness 修正**：初版把承诺字段直接用 `Value::known` 赋值，与算术 witness 列无绑定，理论上可让「策略检查的聚合」与「被承诺的聚合」脱钩。已改为所有字段经 `copy_advice` permutation 从算术列复制。
 - **domain tag / status 常量约束**：初版用 simple selector + 统一 gate 查询 `wa[0]`，导致 D_NODE 等常量在错误列触发 `CellNotAssigned` 且存在约束错位。已改用 `Region::constrain_constant` 直接绑定每个常量域元素，消除 selector 复用冲突。
-- **old leaf 绑定**：REGISTER 时旧叶强制为 0（`q_old_leaf` gate），REVOKE 时由旧记录承诺在电路内计算，避免空叶伪造。
-- 未发现状态转换不一致或成功绕过约束的攻击；8 项攻击全部按预期拒绝。
+- **old leaf 绑定（基线表述已更正）**：REGISTER 时旧叶强制为 0；但基线 022ef5e 中 REVOKE 的 `_old_rec_hash` 虽被计算，未与宿主侧 `old_leaf_cell` 建立约束。该缺口已在 F1.1 修复，见 §11。
+- 基线 8 项攻击全部按预期拒绝；其中路径方向位当时来自路径 witness，未绑定规范键索引，因此不能据此声称 grant_id/tag 与 Merkle 路径已绑定。该缺口已在 F1.1 修复，见 §11。
 
 ---
 
@@ -148,3 +148,14 @@ test result: ok.
 - **阶段 A–E 全部完成**；44/44 测试通过；真实 proof 往返成功。
 - **不宣称**论文创新成立、不宣称 Halo2 全面立项通过、不宣称形式化安全证明。
 - 按止损条件，未扩展到 256 条规模。若推进，下一决策点应是**独立研究价值审查**：相对 EMILIA / zk-ESA / Merkle-sum 等已有机制，本构造的额外价值（隐藏授权集合下的完整性 + 增量转换正确性 + 策略恒成立）是否成立；以及 256 条规模的成本是否可接受。
+
+---
+
+## 11. R6-F1.1 Soundness Errata（2026-11-27）
+
+基线 commit `022ef5e1e7325fbf68756c4740b0cd8c8208bc40` 作为 R6-F1 实验快照保留不变。用户审查发现两处 soundness 缺口，已在本轮独立分支 `r6-f1-soundness-fix` 修复，不合并 main、不重写历史：
+
+1. **REVOKE 旧叶未与电路内记录 commitment 绑定**：基线 `_old_rec_hash` 仅被计算；旧叶使用宿主侧 `w.old_record_commitment()`。F1.1 新增 `old leaf binding` gate：`old_leaf = (kind - 1) * old_rec_hash`，其中 `old_rec_hash` 是电路内 Poseidon 计算结果；REGISTER（kind=1）强制 old_leaf=0，REVOKE（kind=2）强制 old_leaf=hash。
+2. **Inner/Outer 路径方向位未绑定规范键索引**：基线仅证明方向位为布尔且使用 host 路径。F1.1 新增 id/tag 的 64-bit little-endian 分解与重组合相等约束，并把每层 `sel_bit` 从分解出的索引 bit 复制进电路；depth=4 时 index = key mod 16，level i 方向位 = `(index >> i) & 1`。
+
+F1.1 的详细代码位置、六类攻击结果、REGISTER/REVOKE 真实证明、全量回归与未解决问题见 `results/F1_1_SOUNDNESS_REPORT.md` 与 `results/f11_test_output.txt`。注意：本轮未重跑性能实验；`results/benchmark_r6f.csv` 是基线 022ef5e 的原始成本数据，不再描述已增加约束后的 F1.1 电路。

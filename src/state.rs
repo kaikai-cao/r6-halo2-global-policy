@@ -54,11 +54,7 @@ pub fn rebuild(oracle: &Oracle) -> StateCommitments {
 }
 
 /// Verify that an Agent leaf opens to the given (inner_root, C_Q) at its tag.
-pub fn verify_agent_leaf_opening(
-    outer: &SparseMerkleTree,
-    agent: &AgentState,
-    c_q: F,
-) -> bool {
+pub fn verify_agent_leaf_opening(outer: &SparseMerkleTree, agent: &AgentState, c_q: F) -> bool {
     let tag = agent.tag;
     let idx = outer.index_of(&tag);
     let leaf = outer.get(idx);
@@ -68,7 +64,9 @@ pub fn verify_agent_leaf_opening(
     }
     let inner_root = inner.root();
     match leaf {
-        Some(v) => v == agent_leaf(inner_root, c_q) && outer.root() == outer.fold_path(v, &outer.path(idx)),
+        Some(v) => {
+            v == agent_leaf(inner_root, c_q) && outer.root() == outer.fold_path(v, &outer.path(idx))
+        }
         None => false,
     }
 }
@@ -96,7 +94,10 @@ mod tests {
         let mut outer = SparseMerkleTree::new(OUTER_DEPTH);
         for (key, agent) in o.agents.iter() {
             let _ = key;
-            outer.set(outer.index_of(&agent.tag), agent_leaf(c.inner_roots[0].1, c_q));
+            outer.set(
+                outer.index_of(&agent.tag),
+                agent_leaf(c.inner_roots[0].1, c_q),
+            );
         }
         assert_eq!(outer.root(), c.global_root);
     }
@@ -118,7 +119,10 @@ mod tests {
         assert_eq!(st.records[0].status, crate::model::STATUS_REVOKED);
 
         let mut outer = SparseMerkleTree::new(OUTER_DEPTH);
-        outer.set(outer.index_of(&st.tag), agent_leaf(c.inner_roots[0].1, o.commitment_of(st.tag)));
+        outer.set(
+            outer.index_of(&st.tag),
+            agent_leaf(c.inner_roots[0].1, o.commitment_of(st.tag)),
+        );
         assert_eq!(outer.root(), c.global_root);
     }
 
@@ -130,7 +134,14 @@ mod tests {
         let mut outer = SparseMerkleTree::new(OUTER_DEPTH);
         let c = rebuild(&o);
         let st = o.agent(&F::from(7u64)).unwrap();
-        outer.set(outer.index_of(&st.tag), agent_leaf(c.inner_roots[0].1, o.commitment_of(st.tag)));
-        assert!(verify_agent_leaf_opening(&outer, st, o.commitment_of(st.tag)));
+        outer.set(
+            outer.index_of(&st.tag),
+            agent_leaf(c.inner_roots[0].1, o.commitment_of(st.tag)),
+        );
+        assert!(verify_agent_leaf_opening(
+            &outer,
+            st,
+            o.commitment_of(st.tag)
+        ));
     }
 }

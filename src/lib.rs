@@ -8,11 +8,11 @@
 pub mod agg_circuit;
 pub mod field;
 pub mod full_circuit;
-pub mod path_circuit;
-pub mod transition_circuit;
 pub mod model;
+pub mod path_circuit;
 pub mod smt;
 pub mod state;
+pub mod transition_circuit;
 
 #[cfg(test)]
 pub mod stage_a;

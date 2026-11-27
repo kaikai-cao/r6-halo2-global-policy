@@ -14,8 +14,8 @@ use halo2_proofs::{
     circuit::{Layouter, SimpleFloorPlanner, Value},
     dev::MockProver,
     plonk::{
-        Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression,
-        Fixed, Instance, Selector, TableColumn,
+        Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+        Selector, TableColumn,
     },
     poly::Rotation,
 };
@@ -150,7 +150,10 @@ impl Circuit<F> for AggCircuit {
             let one = Expression::Constant(F::ONE);
             let a = meta.query_advice(action, Rotation::cur()) - one.clone();
             let k = meta.query_advice(kind, Rotation::cur()) - one.clone();
-            Constraints::with_selector(q, vec![a.clone() * (one.clone() - a), k.clone() * (one - k)])
+            Constraints::with_selector(
+                q,
+                vec![a.clone() * (one.clone() - a), k.clone() * (one - k)],
+            )
         });
 
         meta.create_gate("policy c_e*c_d=0", |meta| {
@@ -199,13 +202,36 @@ impl Circuit<F> for AggCircuit {
         }
 
         AggConfig {
-            c_e_old, c_d_old, c_r_old, b_old, c_e_new, c_d_new, c_r_new, b_new,
-            budget, action, kind, version_old, version_new, status_old, status_new,
-            q_arith, q_bool, q_policy, q_status, q_range, range_table, instance,
+            c_e_old,
+            c_d_old,
+            c_r_old,
+            b_old,
+            c_e_new,
+            c_d_new,
+            c_r_new,
+            b_new,
+            budget,
+            action,
+            kind,
+            version_old,
+            version_new,
+            status_old,
+            status_new,
+            q_arith,
+            q_bool,
+            q_policy,
+            q_status,
+            q_range,
+            range_table,
+            instance,
         }
     }
 
-    fn synthesize(&self, config: Self::Config, mut layouter: impl Layouter<F>) -> Result<(), Error> {
+    fn synthesize(
+        &self,
+        config: Self::Config,
+        mut layouter: impl Layouter<F>,
+    ) -> Result<(), Error> {
         layouter.assign_table(
             || "range table 0..=BUDGET_MAX",
             |mut table| {
@@ -255,7 +281,11 @@ impl Circuit<F> for AggCircuit {
                 assign(a, config.version_old, 0, w.version_old)?;
                 assign(a, config.version_new, 0, w.version_new)?;
                 let so = if w.kind == 1 { 0 } else { STATUS_ACTIVE };
-                let sn = if w.kind == 1 { STATUS_ACTIVE } else { STATUS_REVOKED };
+                let sn = if w.kind == 1 {
+                    STATUS_ACTIVE
+                } else {
+                    STATUS_REVOKED
+                };
                 assign(a, config.status_old, 0, so)?;
                 assign(a, config.status_new, 0, sn)?;
                 Ok((b_new_cell, c_e_new_cell))
@@ -267,16 +297,32 @@ impl Circuit<F> for AggCircuit {
     }
 }
 
-fn witness_register(c_e_old: u64, c_d_old: u64, b_old: u64, budget: u64, action: u64) -> AggWitness {
+fn witness_register(
+    c_e_old: u64,
+    c_d_old: u64,
+    b_old: u64,
+    budget: u64,
+    action: u64,
+) -> AggWitness {
     let (ce, cd) = if action == ACTION_EXPORT {
         (c_e_old + 1, c_d_old)
     } else {
         (c_e_old, c_d_old + 1)
     };
     AggWitness {
-        c_e_old, c_d_old, c_r_old: 0, b_old,
-        c_e_new: ce, c_d_new: cd, c_r_new: 0, b_new: b_old + budget,
-        budget, action, kind: 1, version_old: 5, version_new: 6,
+        c_e_old,
+        c_d_old,
+        c_r_old: 0,
+        b_old,
+        c_e_new: ce,
+        c_d_new: cd,
+        c_r_new: 0,
+        b_new: b_old + budget,
+        budget,
+        action,
+        kind: 1,
+        version_old: 5,
+        version_new: 6,
     }
 }
 
@@ -288,8 +334,14 @@ fn instance_of(w: &AggWitness) -> Vec<Vec<F>> {
 mod tests {
     use super::*;
 
-    fn run(k: u32, w: &AggWitness, instance: Vec<Vec<F>>) -> Result<(), Vec<halo2_proofs::dev::VerifyFailure>> {
-        let circuit = AggCircuit { witness: Some(w.clone()) };
+    fn run(
+        k: u32,
+        w: &AggWitness,
+        instance: Vec<Vec<F>>,
+    ) -> Result<(), Vec<halo2_proofs::dev::VerifyFailure>> {
+        let circuit = AggCircuit {
+            witness: Some(w.clone()),
+        };
         MockProver::run(k, &circuit, instance)
             .expect("MockProver::run")
             .verify()
@@ -304,10 +356,19 @@ mod tests {
     #[test]
     fn d1a_valid_revoke_export_passes() {
         let w = AggWitness {
-            c_e_old: 2, c_d_old: 0, c_r_old: 0, b_old: 60,
-            c_e_new: 1, c_d_new: 0, c_r_new: 1, b_new: 30,
-            budget: 30, action: ACTION_EXPORT, kind: 2,
-            version_old: 6, version_new: 7,
+            c_e_old: 2,
+            c_d_old: 0,
+            c_r_old: 0,
+            b_old: 60,
+            c_e_new: 1,
+            c_d_new: 0,
+            c_r_new: 1,
+            b_new: 30,
+            budget: 30,
+            action: ACTION_EXPORT,
+            kind: 2,
+            version_old: 6,
+            version_new: 7,
         };
         assert!(run(8, &w, instance_of(&w)).is_ok());
     }
@@ -316,10 +377,19 @@ mod tests {
     fn d1a_mutual_exclusion_rejected() {
         // Old has an EXPORT; registering a DELETE must violate c_e*c_d=0.
         let w = AggWitness {
-            c_e_old: 1, c_d_old: 0, c_r_old: 0, b_old: 10,
-            c_e_new: 1, c_d_new: 1, c_r_new: 0, b_new: 20,
-            budget: 10, action: ACTION_DELETE, kind: 1,
-            version_old: 1, version_new: 2,
+            c_e_old: 1,
+            c_d_old: 0,
+            c_r_old: 0,
+            b_old: 10,
+            c_e_new: 1,
+            c_d_new: 1,
+            c_r_new: 0,
+            b_new: 20,
+            budget: 10,
+            action: ACTION_DELETE,
+            kind: 1,
+            version_old: 1,
+            version_new: 2,
         };
         assert!(run(8, &w, instance_of(&w)).is_err());
     }
@@ -327,10 +397,19 @@ mod tests {
     #[test]
     fn d1a_budget_overflow_rejected() {
         let w = AggWitness {
-            c_e_old: 1, c_d_old: 0, c_r_old: 0, b_old: 60,
-            c_e_new: 2, c_d_new: 0, c_r_new: 0, b_new: 120,
-            budget: 60, action: ACTION_EXPORT, kind: 1,
-            version_old: 1, version_new: 2,
+            c_e_old: 1,
+            c_d_old: 0,
+            c_r_old: 0,
+            b_old: 60,
+            c_e_new: 2,
+            c_d_new: 0,
+            c_r_new: 0,
+            b_new: 120,
+            budget: 60,
+            action: ACTION_EXPORT,
+            kind: 1,
+            version_old: 1,
+            version_new: 2,
         };
         assert!(run(8, &w, instance_of(&w)).is_err(), "B=120 out of range");
     }
@@ -339,10 +418,19 @@ mod tests {
     fn d1a_budget_field_witness_rejected() {
         // budget=101 is out of the lookup table.
         let w = AggWitness {
-            c_e_old: 0, c_d_old: 0, c_r_old: 0, b_old: 0,
-            c_e_new: 1, c_d_new: 0, c_r_new: 0, b_new: 101,
-            budget: 101, action: ACTION_EXPORT, kind: 1,
-            version_old: 0, version_new: 1,
+            c_e_old: 0,
+            c_d_old: 0,
+            c_r_old: 0,
+            b_old: 0,
+            c_e_new: 1,
+            c_d_new: 0,
+            c_r_new: 0,
+            b_new: 101,
+            budget: 101,
+            action: ACTION_EXPORT,
+            kind: 1,
+            version_old: 0,
+            version_new: 1,
         };
         assert!(run(8, &w, instance_of(&w)).is_err());
     }

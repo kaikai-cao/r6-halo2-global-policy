@@ -1,6 +1,5 @@
 //! Stage E benchmark: constraint count, proof size, keygen/prove/verify timings.
 //! Single-step circuit, depth 4 (16 slots). Release build expected.
-use std::time::Instant;
 use ff::Field;
 use halo2_proofs::{
     dev::MockProver,
@@ -9,11 +8,12 @@ use halo2_proofs::{
     transcript::{Blake2bRead, Blake2bWrite},
 };
 use pasta_curves::{pallas::Base as F, vesta};
-use rand::{rngs::StdRng, SeedableRng};
 use r6f_halo2_state_transition::full_circuit::{FullCircuit, FullWitness};
-use r6f_halo2_state_transition::model::{Oracle, reg_event, ACTION_EXPORT};
+use r6f_halo2_state_transition::model::{reg_event, Oracle, ACTION_EXPORT};
 use r6f_halo2_state_transition::smt::{agent_leaf as outer_agent_leaf, SparseMerkleTree};
 use r6f_halo2_state_transition::state::{INNER_DEPTH, OUTER_DEPTH};
+use rand::{rngs::StdRng, SeedableRng};
+use std::time::Instant;
 
 fn witness() -> FullWitness {
     let mut o = Oracle::new();
@@ -22,7 +22,9 @@ fn witness() -> FullWitness {
     let tag = F::from(7u64);
     let st0 = o.agent(&tag).unwrap();
     let mut inner0 = SparseMerkleTree::new(INNER_DEPTH);
-    for r in &st0.records { inner0.set(inner0.index_of(&r.id), r.commitment()); }
+    for r in &st0.records {
+        inner0.set(inner0.index_of(&r.id), r.commitment());
+    }
     let id2 = F::from(2u64);
     let inner_path = inner0.path(inner0.index_of(&id2));
     let c_q0 = o.commitment_of(tag);
@@ -30,18 +32,32 @@ fn witness() -> FullWitness {
     outer0.set(outer0.index_of(&tag), outer_agent_leaf(inner0.root(), c_q0));
     let outer_path = outer0.path(outer0.index_of(&tag));
     let e2 = reg_event(2, 11, 7, ACTION_EXPORT, 30, 1);
-    let mut o1 = o.clone(); o1.register(&e2, e2.digest()).unwrap();
+    let mut o1 = o.clone();
+    o1.register(&e2, e2.digest()).unwrap();
     let st1 = o1.agent(&tag).unwrap();
     FullWitness {
-        kind: 1, id: id2, issuer: F::from(11u64), tag,
-        action: ACTION_EXPORT, budget: 30, epoch: 1,
-        c_e_old: st0.aggregate.c_e, c_d_old: st0.aggregate.c_d,
-        c_r_old: st0.aggregate.c_r, b_old: st0.aggregate.b,
-        c_e_new: st1.aggregate.c_e, c_d_new: st1.aggregate.c_d,
-        c_r_new: st1.aggregate.c_r, b_new: st1.aggregate.b,
-        version_old: st0.version, version_new: st1.version,
-        record_epoch_old: 0, record_epoch_new: st1.version,
-        inner_path, outer_path,
+        kind: 1,
+        id: id2,
+        issuer: F::from(11u64),
+        tag,
+        action: ACTION_EXPORT,
+        budget: 30,
+        epoch: 1,
+        c_e_old: st0.aggregate.c_e,
+        c_d_old: st0.aggregate.c_d,
+        c_r_old: st0.aggregate.c_r,
+        b_old: st0.aggregate.b,
+        c_e_new: st1.aggregate.c_e,
+        c_d_new: st1.aggregate.c_d,
+        c_r_new: st1.aggregate.c_r,
+        b_new: st1.aggregate.b,
+        version_old: st0.version,
+        version_new: st1.version,
+        record_epoch_old: 0,
+        record_epoch_new: st1.version,
+        inner_path,
+        outer_path,
+        old_leaf_override: None,
     }
 }
 
@@ -51,7 +67,14 @@ fn main() {
     let instance = w.instance();
 
     // MockProver sanity + constraint/row estimate from minimum degree
-    let prover = MockProver::run(K, &FullCircuit { witness: Some(w.clone()) }, vec![instance.clone()]).expect("run");
+    let prover = MockProver::run(
+        K,
+        &FullCircuit {
+            witness: Some(w.clone()),
+        },
+        vec![instance.clone()],
+    )
+    .expect("run");
     prover.verify().expect("mock prover must pass");
 
     let t0 = Instant::now();
@@ -69,7 +92,9 @@ fn main() {
         match start {
             Some(st) => {
                 let bytes = pinned_dbg.as_bytes();
-                let mut depth = 1i32; let mut count = 0usize; let mut i = st;
+                let mut depth = 1i32;
+                let mut count = 0usize;
+                let mut i = st;
                 while i < bytes.len() && depth > 0 {
                     match bytes[i] {
                         b'[' | b'(' | b'{' => depth += 1,
@@ -79,7 +104,11 @@ fn main() {
                     }
                     i += 1;
                 }
-                if count > 0 { count + 1 } else { 0 }
+                if count > 0 {
+                    count + 1
+                } else {
+                    0
+                }
             }
             None => 0,
         }
@@ -89,8 +118,15 @@ fn main() {
     let all: Vec<&[&[F]]> = vec![&inst_refs];
     let t1 = Instant::now();
     let mut transcript = Blake2bWrite::<_, vesta::Affine, _>::init(vec![]);
-    create_proof(&params, &pk, &[FullCircuit { witness: Some(w) }], &all,
-        StdRng::seed_from_u64(20261127), &mut transcript).expect("create_proof");
+    create_proof(
+        &params,
+        &pk,
+        &[FullCircuit { witness: Some(w) }],
+        &all,
+        StdRng::seed_from_u64(20261127),
+        &mut transcript,
+    )
+    .expect("create_proof");
     let proof = transcript.finalize();
     let prove_ms = t1.elapsed().as_millis();
 

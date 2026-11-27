@@ -198,11 +198,18 @@ impl Oracle {
 
         let mut agg = state.aggregate;
         if event.action == ACTION_EXPORT {
-            agg.c_e = agg.c_e.checked_add(1).ok_or_else(|| ModelError::new("OVERFLOW"))?;
+            agg.c_e = agg
+                .c_e
+                .checked_add(1)
+                .ok_or_else(|| ModelError::new("OVERFLOW"))?;
         } else {
-            agg.c_d = agg.c_d.checked_add(1).ok_or_else(|| ModelError::new("OVERFLOW"))?;
+            agg.c_d = agg
+                .c_d
+                .checked_add(1)
+                .ok_or_else(|| ModelError::new("OVERFLOW"))?;
         }
-        agg.b = agg.b
+        agg.b = agg
+            .b
             .checked_add(event.budget)
             .ok_or_else(|| ModelError::new("OVERFLOW"))?;
         if !agg.policy_holds() {
@@ -262,23 +269,30 @@ impl Oracle {
             return Err(ModelError::new("OLD_LEAF_MISMATCH"));
         }
         // Revoke fields must equal the stored record: no caller-supplied budget/action drift.
-        if old.issuer != event.issuer
-            || old.action != event.action
-            || old.budget != event.budget
-        {
+        if old.issuer != event.issuer || old.action != event.action || old.budget != event.budget {
             return Err(ModelError::new("EVENT_RECORD_MISMATCH"));
         }
 
         let mut agg = state.aggregate;
         if old.action == ACTION_EXPORT {
-            agg.c_e = agg.c_e.checked_sub(1).ok_or_else(|| ModelError::new("UNDERFLOW"))?;
+            agg.c_e = agg
+                .c_e
+                .checked_sub(1)
+                .ok_or_else(|| ModelError::new("UNDERFLOW"))?;
         } else {
-            agg.c_d = agg.c_d.checked_sub(1).ok_or_else(|| ModelError::new("UNDERFLOW"))?;
+            agg.c_d = agg
+                .c_d
+                .checked_sub(1)
+                .ok_or_else(|| ModelError::new("UNDERFLOW"))?;
         }
-        agg.b = agg.b
+        agg.b = agg
+            .b
             .checked_sub(old.budget)
             .ok_or_else(|| ModelError::new("UNDERFLOW"))?;
-        agg.c_r = agg.c_r.checked_add(1).ok_or_else(|| ModelError::new("OVERFLOW"))?;
+        agg.c_r = agg
+            .c_r
+            .checked_add(1)
+            .ok_or_else(|| ModelError::new("OVERFLOW"))?;
         if !agg.policy_holds() {
             return Err(ModelError::new("POLICY_VIOLATION"));
         }
@@ -325,7 +339,12 @@ impl Oracle {
         }
         agg.c_r = self
             .agent(tag)
-            .map(|s| s.records.iter().filter(|r| r.status == STATUS_REVOKED).count() as u64)
+            .map(|s| {
+                s.records
+                    .iter()
+                    .filter(|r| r.status == STATUS_REVOKED)
+                    .count() as u64
+            })
             .unwrap_or(0);
         agg
     }
@@ -393,7 +412,15 @@ mod tests {
         apply_register(&mut o, &reg_event(1, 10, 7, ACTION_EXPORT, 30, 0)).unwrap();
         apply_register(&mut o, &reg_event(2, 11, 7, ACTION_EXPORT, 30, 1)).unwrap();
         let st = o.agent(&F::from(7u64)).unwrap();
-        assert_eq!(st.aggregate, Aggregate { c_e: 2, c_d: 0, c_r: 0, b: 60 });
+        assert_eq!(
+            st.aggregate,
+            Aggregate {
+                c_e: 2,
+                c_d: 0,
+                c_r: 0,
+                b: 60
+            }
+        );
         assert_eq!(st.aggregate, o.recompute_aggregate(&F::from(7u64)));
     }
 
@@ -411,7 +438,9 @@ mod tests {
         let e = reg_event(1, 10, 7, ACTION_EXPORT, 10, 0);
         apply_register(&mut o, &e).unwrap();
         assert_eq!(
-            apply_register(&mut o, &reg_event(1, 12, 7, ACTION_EXPORT, 5, 1)).unwrap_err().reason,
+            apply_register(&mut o, &reg_event(1, 12, 7, ACTION_EXPORT, 5, 1))
+                .unwrap_err()
+                .reason,
             "DUPLICATE_GRANT_ID"
         );
         let old = o.agent(&F::from(7u64)).unwrap().records[0].commitment();
@@ -419,7 +448,9 @@ mod tests {
         apply_revoke(&mut o, &rev, old).unwrap();
         // tombstone still occupies the id
         assert_eq!(
-            apply_register(&mut o, &reg_event(1, 13, 7, ACTION_EXPORT, 5, 2)).unwrap_err().reason,
+            apply_register(&mut o, &reg_event(1, 13, 7, ACTION_EXPORT, 5, 2))
+                .unwrap_err()
+                .reason,
             "DUPLICATE_GRANT_ID"
         );
     }
@@ -438,7 +469,15 @@ mod tests {
         );
         apply_revoke(&mut o, &rev, old).unwrap();
         let st = o.agent(&F::from(7u64)).unwrap();
-        assert_eq!(st.aggregate, Aggregate { c_e: 0, c_d: 0, c_r: 1, b: 0 });
+        assert_eq!(
+            st.aggregate,
+            Aggregate {
+                c_e: 0,
+                c_d: 0,
+                c_r: 1,
+                b: 0
+            }
+        );
         assert_eq!(st.records[0].status, STATUS_REVOKED);
     }
 
@@ -468,13 +507,30 @@ mod tests {
 
     #[test]
     fn b_commitments_bind_all_fields() {
-        let r1 = GrantRecord { id: F::from(1u64), issuer: F::from(2u64), tag: F::from(3u64),
-            action: ACTION_EXPORT, budget: 10, epoch: 1, status: STATUS_ACTIVE };
+        let r1 = GrantRecord {
+            id: F::from(1u64),
+            issuer: F::from(2u64),
+            tag: F::from(3u64),
+            action: ACTION_EXPORT,
+            budget: 10,
+            epoch: 1,
+            status: STATUS_ACTIVE,
+        };
         let mut r2 = r1.clone();
         r2.budget = 11;
         assert_ne!(r1.commitment(), r2.commitment());
-        let a1 = Aggregate { c_e: 1, c_d: 0, c_r: 0, b: 10 };
-        let a2 = Aggregate { c_e: 1, c_d: 0, c_r: 0, b: 11 };
+        let a1 = Aggregate {
+            c_e: 1,
+            c_d: 0,
+            c_r: 0,
+            b: 10,
+        };
+        let a2 = Aggregate {
+            c_e: 1,
+            c_d: 0,
+            c_r: 0,
+            b: 11,
+        };
         assert_ne!(a1.commitment(F::ONE), a2.commitment(F::ONE));
         assert_ne!(a1.commitment(F::ONE), a1.commitment(F::from(2u64)));
     }

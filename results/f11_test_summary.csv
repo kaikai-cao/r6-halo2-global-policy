@@ -1,0 +1,13 @@
+﻿check,status,detail
+cargo_fmt_check,PASS,exit_code=0
+cargo_test,PASS,"55 passed; 0 failed; 0 ignored; exit_code=0"
+A1,PASS,"REVOKE old record epoch +1 with original public input rejected"
+A2,PASS,"old_leaf_override mismatch rejected at gate old leaf binding"
+B1,PASS,"grant_id 2->3 with original path and public input rejected"
+B2,PASS,"grant_id 2->3; C_event/roots/public inputs recomputed; wrong inner path rejected"
+C1,PASS,"tag 7->8 with original path and public input rejected"
+C2,PASS,"tag 7->8; C_event/roots/public inputs recomputed; wrong outer path rejected"
+u64_range,PASS,"field value 2^64 rejected at id_u64_bits recomposition equality"
+register_real_proof,PASS,"create_proof and verify_proof succeeded; proof_bytes=9472"
+revoke_real_proof,PASS,"create_proof and verify_proof succeeded; proof_bytes=9472; keygen_ms=335663; prove_ms=137755; verify_ms=2135"
+benchmark,STALE,"results/benchmark_r6f.csv belongs to baseline 022ef5e; F1.1 did not rerun performance experiments"

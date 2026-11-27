@@ -29,10 +29,7 @@ pub fn poseidon<const L: usize>(inputs: [F; L]) -> F {
 
 pub fn field_to_hex(value: &F) -> String {
     let repr = value.to_repr();
-    repr.as_ref()
-        .iter()
-        .map(|b| format!("{:02x}", b))
-        .collect()
+    repr.as_ref().iter().map(|b| format!("{:02x}", b)).collect()
 }
 
 // Domain tags used across the model, SMT and circuit.

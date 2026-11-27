@@ -17,8 +17,10 @@ use halo2_gadgets::poseidon::{
 use halo2_proofs::{
     circuit::{AssignedCell, Layouter, SimpleFloorPlanner, Value},
     dev::MockProver,
-    plonk::{ Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression,
-             Instance, Selector },
+    plonk::{
+        Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Instance,
+        Selector,
+    },
     poly::Rotation,
 };
 use pasta_curves::pallas::Base as F;
@@ -53,7 +55,7 @@ pub struct PathConfig {
 #[derive(Clone, Debug)]
 pub struct PathCircuit {
     pub leaf: F,
-    pub path: Vec<(F, bool)>, // (sibling, leaf_is_right)
+    pub path: Vec<(F, bool)>,     // (sibling, leaf_is_right)
     pub expected_root: Option<F>, // if Some, bind to instance; if None, bind to public via instance anyway
 }
 
@@ -62,7 +64,11 @@ impl Circuit<F> for PathCircuit {
     type FloorPlanner = SimpleFloorPlanner;
 
     fn without_witnesses(&self) -> Self {
-        Self { leaf: F::ZERO, path: vec![(F::ZERO, false); DEPTH], expected_root: None }
+        Self {
+            leaf: F::ZERO,
+            path: vec![(F::ZERO, false); DEPTH],
+            expected_root: None,
+        }
     }
 
     fn configure(meta: &mut ConstraintSystem<F>) -> Self::Config {
@@ -101,10 +107,13 @@ impl Circuit<F> for PathCircuit {
             let b = meta.query_advice(bit, Rotation::cur());
             let l = meta.query_advice(left, Rotation::cur());
             let r = meta.query_advice(right, Rotation::cur());
-            Constraints::with_selector(q, vec![
-                l - (c.clone() * (one.clone() - b.clone()) + s.clone() * b.clone()),
-                r - (s * (one - b.clone()) + c * b),
-            ])
+            Constraints::with_selector(
+                q,
+                vec![
+                    l - (c.clone() * (one.clone() - b.clone()) + s.clone() * b.clone()),
+                    r - (s * (one - b.clone()) + c * b),
+                ],
+            )
         });
 
         // node must be Poseidon(D_NODE, left, right): enforced by hasher output equality
@@ -115,24 +124,53 @@ impl Circuit<F> for PathCircuit {
             Constraints::with_selector(q, vec![w0 - Expression::Constant(d_node())])
         });
 
-        let state = [meta.advice_column(), meta.advice_column(), meta.advice_column()];
+        let state = [
+            meta.advice_column(),
+            meta.advice_column(),
+            meta.advice_column(),
+        ];
         let input = meta.advice_column();
-        let rc_a = [meta.fixed_column(), meta.fixed_column(), meta.fixed_column()];
-        let rc_b = [meta.fixed_column(), meta.fixed_column(), meta.fixed_column()];
+        let rc_a = [
+            meta.fixed_column(),
+            meta.fixed_column(),
+            meta.fixed_column(),
+        ];
+        let rc_b = [
+            meta.fixed_column(),
+            meta.fixed_column(),
+            meta.fixed_column(),
+        ];
         meta.enable_constant(rc_b[0]);
         let poseidon = Pow5Chip::configure::<P128Pow5T3>(meta, state, input, rc_a, rc_b);
 
-        PathConfig { poseidon, cur, sib, bit, left, right, out, w0, w1, w2, instance,
-                     q_select, q_bit, q_node }
+        PathConfig {
+            poseidon,
+            cur,
+            sib,
+            bit,
+            left,
+            right,
+            out,
+            w0,
+            w1,
+            w2,
+            instance,
+            q_select,
+            q_bit,
+            q_node,
+        }
     }
 
-    fn synthesize(&self, config: Self::Config, mut layouter: impl Layouter<F>) -> Result<(), Error> {
+    fn synthesize(
+        &self,
+        config: Self::Config,
+        mut layouter: impl Layouter<F>,
+    ) -> Result<(), Error> {
         assert_eq!(self.path.len(), DEPTH, "path depth must equal DEPTH");
 
         let mut current: AssignedCell<F, F> = layouter.assign_region(
-            || "leaf", |mut region| {
-                region.assign_advice(|| "leaf", config.cur, 0, || Value::known(self.leaf))
-            },
+            || "leaf",
+            |mut region| region.assign_advice(|| "leaf", config.cur, 0, || Value::known(self.leaf)),
         )?;
 
         for (i, (sibling, is_right)) in self.path.iter().enumerate() {
@@ -142,13 +180,20 @@ impl Circuit<F> for PathCircuit {
                 || format!("select_{i}"),
                 |mut region| {
                     let c = current.copy_advice(|| "cur", &mut region, config.cur, 0)?;
-                    let s = region.assign_advice(|| "sib", config.sib, 0, || Value::known(*sibling))?;
+                    let s =
+                        region.assign_advice(|| "sib", config.sib, 0, || Value::known(*sibling))?;
                     let b = region.assign_advice(|| "bit", config.bit, 0, || Value::known(bitv))?;
                     config.q_bit.enable(&mut region, 0)?;
-                    let lv = c.value().copied().zip(s.value().copied())
+                    let lv = c
+                        .value()
+                        .copied()
+                        .zip(s.value().copied())
                         .zip(b.value().copied())
                         .map(|((c, s), b)| c * (F::ONE - b) + s * b);
-                    let rv = c.value().copied().zip(s.value().copied())
+                    let rv = c
+                        .value()
+                        .copied()
+                        .zip(s.value().copied())
                         .zip(b.value().copied())
                         .map(|((c, s), b)| s * (F::ONE - b) + c * b);
                     let l = region.assign_advice(|| "left", config.left, 0, || lv)?;
@@ -162,7 +207,12 @@ impl Circuit<F> for PathCircuit {
             let node = layouter.assign_region(
                 || format!("words_{i}"),
                 |mut region| {
-                    let w0 = region.assign_advice(|| "D_NODE", config.w0, 0, || Value::known(d_node()))?;
+                    let w0 = region.assign_advice(
+                        || "D_NODE",
+                        config.w0,
+                        0,
+                        || Value::known(d_node()),
+                    )?;
                     let l = left.copy_advice(|| "left", &mut region, config.w1, 0)?;
                     let r = right.copy_advice(|| "right", &mut region, config.w2, 0)?;
                     config.q_node.enable(&mut region, 0)?;
@@ -171,12 +221,15 @@ impl Circuit<F> for PathCircuit {
             )?;
             let chip = Pow5Chip::construct(config.poseidon.clone());
             let hasher = Hash::<_, _, P128Pow5T3, ConstantLength<3>, 3, 2>::init(
-                chip, layouter.namespace(|| format!("init_{i}")))?;
+                chip,
+                layouter.namespace(|| format!("init_{i}")),
+            )?;
             current = hasher.hash(layouter.namespace(|| format!("hash_{i}")), node)?;
         }
 
         let root_cell = layouter.assign_region(
-            || "root", |mut region| current.copy_advice(|| "root", &mut region, config.out, 0),
+            || "root",
+            |mut region| current.copy_advice(|| "root", &mut region, config.out, 0),
         )?;
         layouter.constrain_instance(root_cell.cell(), config.instance, 0)?;
         Ok(())
@@ -196,10 +249,16 @@ mod tests {
         let leaf = tree.get(3).unwrap();
         let path = tree.path(3);
         let expected = tree.root();
-        let circuit = PathCircuit { leaf, path, expected_root: Some(expected) };
+        let circuit = PathCircuit {
+            leaf,
+            path,
+            expected_root: Some(expected),
+        };
         let instance = vec![vec![expected]];
         let prover = MockProver::run(10, &circuit, instance).expect("run");
-        prover.verify().expect("in-circuit fold must match off-circuit root");
+        prover
+            .verify()
+            .expect("in-circuit fold must match off-circuit root");
     }
 
     #[test]
@@ -209,7 +268,11 @@ mod tests {
         let leaf = tree.get(3).unwrap();
         let path = tree.path(3);
         let bad_root = tree.root() + F::ONE;
-        let circuit = PathCircuit { leaf, path, expected_root: None };
+        let circuit = PathCircuit {
+            leaf,
+            path,
+            expected_root: None,
+        };
         let prover = MockProver::run(10, &circuit, vec![vec![bad_root]]).expect("run");
         assert!(prover.verify().is_err(), "tampered root must fail");
     }
@@ -221,7 +284,11 @@ mod tests {
         let leaf = tree.get(3).unwrap();
         let mut path = tree.path(3);
         path[0].1 = !path[0].1; // flip lowest direction bit
-        let circuit = PathCircuit { leaf, path, expected_root: None };
+        let circuit = PathCircuit {
+            leaf,
+            path,
+            expected_root: None,
+        };
         let prover = MockProver::run(10, &circuit, vec![vec![tree.root()]]).expect("run");
         assert!(prover.verify().is_err(), "flipped direction bit must fail");
     }

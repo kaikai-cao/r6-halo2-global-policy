@@ -134,19 +134,20 @@ pub struct AgentState {
     pub aggregate_blinding: F,
 }
 
-/// Marker emitted in place of any redacted secret field. Tests assert on this
+/// Marker emitted in place of any redacted private field. Tests assert on this
 /// exact token so redaction is provable without relying on random values.
 pub const REDACTED: &str = "<redacted>";
 
 impl fmt::Debug for AgentState {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // Print only non-secret fields. `aggregate_blinding` is intentionally
-        // omitted; its value must never appear in any Debug rendering.
+        // F1.4.1-R1: the aggregate tuple (c_E, c_D, c_R, B), the agent tag and
+        // the blinding are all private authorization data. Emit only the public
+        // `version` and a structural record count. No field VALUE is printed.
         f.debug_struct("AgentState")
-            .field("tag", &field_to_hex(&self.tag))
+            .field("tag", &REDACTED)
             .field("version", &self.version)
-            .field("aggregate", &self.aggregate)
-            .field("records", &self.records.len())
+            .field("records_len", &self.records.len())
+            .field("aggregate", &REDACTED)
             .field("aggregate_blinding", &REDACTED)
             .finish()
     }
@@ -173,16 +174,11 @@ pub struct Oracle {
 
 impl fmt::Debug for Oracle {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // F1.4.1: do not derive Debug. A derived impl would recurse into each
-        // AgentState; although AgentState's own Debug is now redacted, we also
-        // avoid dumping full record vectors here. Only list the non-secret tag
-        // keys together with each state's (already redacted) Debug summary.
-        let mut keys: Vec<&String> = self.agents.keys().collect();
-        keys.sort();
+        // F1.4.1-R1: an Oracle owns every agent's private authorization state.
+        // Emit only the agent count. Do NOT print tag keys (they identify the
+        // hidden agents) nor any inner AgentState content.
         f.debug_struct("Oracle")
             .field("agent_count", &self.agents.len())
-            .field("agent_tags", &keys)
-            .field("agents", &self.agents)
             .finish()
     }
 }
@@ -626,26 +622,42 @@ mod tests {
         assert_eq!(o0.commitment_of(t), old_cq);
     }
 
-    // ---- F1.4.1: secret blinding must not leak through Debug output ----
+    // ---- F1.4.1-R1: Debug must not leak ANY private authorization field ----
 
-    /// Helper: a rendered Debug string must not contain any encoding of the
-    /// secret blinding, must carry the redaction marker, and must still expose
-    /// the listed non-sensitive tokens.
-    fn assert_redacted(rendered: &str, secret: &F, must_have: &[&str]) {
-        let secret_hex = field_to_hex(secret);
-        let secret_debug = format!("{:?}", secret);
-        assert!(
-            !rendered.contains(&secret_hex),
-            "blinding hex {} leaked in Debug output: {}",
-            secret_hex,
-            rendered
-        );
-        assert!(
-            !rendered.contains(&secret_debug),
-            "blinding Debug form {:?} leaked in output: {}",
-            secret,
-            rendered
-        );
+    /// Assert a rendered Debug string contains none of the given field values
+    /// (hex / Debug / plain-decimal encodings), carries the redaction marker,
+    /// and still exposes the listed non-sensitive structural tokens.
+    fn assert_fields_hidden(
+        rendered: &str,
+        f_secrets: &[F],
+        u64_secrets: &[u64],
+        must_have: &[&str],
+    ) {
+        for secret in f_secrets {
+            let secret_hex = field_to_hex(secret);
+            let secret_debug = format!("{:?}", secret);
+            assert!(
+                !rendered.contains(&secret_hex),
+                "private field hex {} leaked in Debug: {}",
+                secret_hex,
+                rendered
+            );
+            assert!(
+                !rendered.contains(&secret_debug),
+                "private field Debug form {:?} leaked: {}",
+                secret,
+                rendered
+            );
+        }
+        for value in u64_secrets {
+            let needle = value.to_string();
+            assert!(
+                !rendered.contains(&needle),
+                "private field value {} leaked in Debug: {}",
+                needle,
+                rendered
+            );
+        }
         assert!(
             rendered.contains(REDACTED),
             "redaction marker missing in output: {}",
@@ -654,7 +666,7 @@ mod tests {
         for token in must_have {
             assert!(
                 rendered.contains(token),
-                "non-sensitive token '{}' missing in output: {}",
+                "structural token '{}' missing in output: {}",
                 token,
                 rendered
             );
@@ -662,57 +674,124 @@ mod tests {
     }
 
     #[test]
-    fn f14_1_agent_state_debug_redacts_blinding_keeps_fields() {
-        // Fixed test blinding: deterministic, no RNG, no probability.
-        let secret = F::from(123456789u64);
+    fn f14_1_r1_agent_state_debug_hides_all_private_fields() {
+        // Fixed, distinctive values so every negative assertion is exact.
+        let tag = F::from(201_001u64);
+        let blinding = F::from(202_002u64);
         let state = AgentState {
-            tag: F::from(7u64),
+            tag,
             records: vec![GrantRecord {
-                id: F::from(1u64),
-                issuer: F::from(10u64),
-                tag: F::from(7u64),
+                id: F::from(203_003u64),
+                issuer: F::from(204_004u64),
+                tag,
                 action: ACTION_EXPORT,
-                budget: 30,
-                epoch: 1,
+                budget: 205_005,
+                epoch: 206_006,
                 status: STATUS_ACTIVE,
             }],
             aggregate: Aggregate {
-                c_e: 1,
-                c_d: 0,
-                c_r: 0,
-                b: 30,
+                c_e: 207_007,
+                c_d: 208_008,
+                c_r: 209_009,
+                b: 210_010,
             },
             version: 5,
-            aggregate_blinding: secret,
+            aggregate_blinding: blinding,
         };
+        let f_secrets = vec![tag, blinding, F::from(203_003u64), F::from(204_004u64)];
+        // action/status are small constants (=1); checking their decimal value
+        // would collide with the structural records_len: 1. Assert their FIELD
+        // NAMES are absent instead; large values are checked by value below.
+        let u64_secrets = vec![205_005, 206_006, 207_007, 208_008, 209_009, 210_010];
         let dbg = format!("{:?}", state);
         let pretty = format!("{:#?}", state);
         for rendered in [&dbg, &pretty] {
-            assert_redacted(
+            assert_fields_hidden(
                 rendered,
-                &secret,
-                &["AgentState", "version", "5", "aggregate", "records"],
+                &f_secrets,
+                &u64_secrets,
+                &[
+                    "AgentState",
+                    "version",
+                    "5",
+                    "records_len",
+                    "aggregate",
+                    REDACTED,
+                ],
             );
+            for field_name in ["action", "issuer", "status", "budget", "epoch"] {
+                assert!(
+                    !rendered.contains(field_name),
+                    "private field name '{}' present in Debug: {}",
+                    field_name,
+                    rendered
+                );
+            }
         }
     }
 
     #[test]
-    fn f14_1_oracle_nested_debug_redacts_agent_blinding() {
-        let secret = F::from(987654321u64);
+    fn f14_1_r1_oracle_debug_hides_tags_and_internal_states() {
         let mut o = Oracle::new();
-        let e = reg_event(1, 10, 7, ACTION_EXPORT, 30, 0);
-        apply_register(&mut o, &e).unwrap();
-        // Pin the blinding to a known fixed value for a deterministic assertion.
-        let key = field_to_hex(&F::from(7u64));
-        o.agents.get_mut(&key).unwrap().aggregate_blinding = secret;
-
+        // Two agents with distinctive fixed tags/blindings/aggregates.
+        for (id, tag_val, blind) in [(1u64, 211_011u64, 212_012u64), (2, 213_013, 214_014)] {
+            let e = reg_event(id, 10 + id, tag_val, ACTION_EXPORT, 30, 0);
+            apply_register(&mut o, &e).unwrap();
+            let key = field_to_hex(&F::from(tag_val));
+            o.agents.get_mut(&key).unwrap().aggregate_blinding = F::from(blind);
+            o.agents.get_mut(&key).unwrap().aggregate = Aggregate {
+                c_e: 216_016,
+                c_d: 217_017,
+                c_r: 218_018,
+                b: 219_019,
+            };
+        }
+        let f_secrets = vec![
+            F::from(211_011u64),
+            F::from(212_012u64),
+            F::from(213_013u64),
+            F::from(214_014u64),
+        ];
+        let u64_secrets = vec![
+            211_011, 212_012, 213_013, 214_014, 216_016, 217_017, 218_018, 219_019,
+        ];
         let dbg = format!("{:?}", o);
         let pretty = format!("{:#?}", o);
         for rendered in [&dbg, &pretty] {
-            assert_redacted(
-                rendered,
-                &secret,
-                &["Oracle", "agent_count", "1", "agent_tags", "AgentState"],
+            // Oracle emits ONLY agent_count: no tag keys, no AgentState content,
+            // hence no redaction marker is expected from this type.
+            for secret in &f_secrets {
+                assert!(
+                    !rendered.contains(&field_to_hex(secret)),
+                    "agent tag/blinding hex leaked: {}",
+                    rendered
+                );
+                assert!(
+                    !rendered.contains(&format!("{:?}", secret)),
+                    "agent tag/blinding Debug leaked: {}",
+                    rendered
+                );
+            }
+            for value in &u64_secrets {
+                assert!(
+                    !rendered.contains(&value.to_string()),
+                    "agent aggregate value {} leaked: {}",
+                    value,
+                    rendered
+                );
+            }
+            assert!(rendered.contains("Oracle"), "type name missing");
+            assert!(rendered.contains("agent_count"), "count field missing");
+            assert!(rendered.contains("2"), "agent count value missing");
+            assert!(
+                !rendered.contains("agent_tags"),
+                "tag list must not be printed: {}",
+                rendered
+            );
+            assert!(
+                !rendered.contains("AgentState"),
+                "inner state must not be printed: {}",
+                rendered
             );
         }
     }

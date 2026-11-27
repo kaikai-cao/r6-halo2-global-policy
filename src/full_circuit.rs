@@ -35,7 +35,7 @@ use halo2_proofs::{
 use pasta_curves::pallas::Base as F;
 
 use crate::field::{d_aggregate, d_event, d_node, d_record, field_to_hex, poseidon};
-use crate::model::{BUDGET_MAX, REDACTED, STATUS_ACTIVE, STATUS_REVOKED};
+use crate::model::{BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED};
 use crate::smt::{agent_leaf as outer_agent_leaf, SparseMerkleTree};
 use crate::state::{INNER_DEPTH, OUTER_DEPTH};
 
@@ -79,35 +79,17 @@ pub struct FullWitness {
 
 impl fmt::Debug for FullWitness {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // Print useful, non-secret shape information. Fields are shown as hex
-        // (not via F's own Debug) so the output is deterministic and auditable;
-        // r_q_old / r_q_new are always redacted.
+        // F1.4.1-R1: FullWitness is a PRIVATE witness container. Every field is
+        // protected authorization data: event kind/id/issuer/tag/action/budget/
+        // epoch, old/new aggregate tuples, versions, record epochs, blindings
+        // and the SMT path siblings. Emit only structure that reveals no value:
+        // path lengths and whether an optional override is present. No field
+        // VALUE (neither plaintext nor hex) is printed.
         f.debug_struct("FullWitness")
-            .field("kind", &self.kind)
-            .field("id", &field_to_hex(&self.id))
-            .field("issuer", &field_to_hex(&self.issuer))
-            .field("tag", &field_to_hex(&self.tag))
-            .field("action", &self.action)
-            .field("budget", &self.budget)
-            .field("epoch", &self.epoch)
-            .field(
-                "aggregate_old",
-                &(self.c_e_old, self.c_d_old, self.c_r_old, self.b_old),
-            )
-            .field(
-                "aggregate_new",
-                &(self.c_e_new, self.c_d_new, self.c_r_new, self.b_new),
-            )
-            .field("version_old", &self.version_old)
-            .field("version_new", &self.version_new)
-            .field("r_q_old", &REDACTED)
-            .field("r_q_new", &REDACTED)
-            .field("record_epoch_old", &self.record_epoch_old)
-            .field("record_epoch_new", &self.record_epoch_new)
             .field("inner_path_len", &self.inner_path.len())
             .field("outer_path_len", &self.outer_path.len())
             .field(
-                "old_leaf_override_is_some",
+                "old_leaf_override_present",
                 &self.old_leaf_override.is_some(),
             )
             .finish()
@@ -1949,34 +1931,99 @@ mod blinding_tests {
         println!("wrong new blinding rejected: {:?}", err);
     }
 
-    // ---- F1.4.1: FullWitness Debug must not leak old/new blindings ----
+    // ---- F1.4.1-R1: FullWitness Debug must not leak ANY private field ----
 
-    fn assert_witness_redacted(rendered: &str, w: &FullWitness, must_have: &[&str]) {
-        for secret in [&w.r_q_old, &w.r_q_new] {
-            let secret_hex = field_to_hex(secret);
+    /// Build a witness whose every private field is a distinctive fixed value,
+    /// so a negative assertion is deterministic and unambiguous.
+    fn pinned_private_witness() -> FullWitness {
+        let mut w = register_witness();
+        w.kind = 11;
+        w.id = F::from(101_001u64);
+        w.issuer = F::from(102_002u64);
+        w.tag = F::from(103_003u64);
+        w.action = 12;
+        w.budget = 104_004;
+        w.epoch = 105_005;
+        w.c_e_old = 106_006;
+        w.c_d_old = 107_007;
+        w.c_r_old = 108_008;
+        w.b_old = 109_009;
+        w.c_e_new = 110_010;
+        w.c_d_new = 111_011;
+        w.c_r_new = 112_012;
+        w.b_new = 113_013;
+        w.version_old = 114_014;
+        w.version_new = 115_015;
+        w.r_q_old = F::from(116_016u64);
+        w.r_q_new = F::from(117_017u64);
+        w.record_epoch_old = 118_018;
+        w.record_epoch_new = 119_019;
+        w.old_leaf_override = Some(F::from(120_020u64));
+        w
+    }
+
+    /// Assert no private field value appears in a rendered Debug string, in
+    /// either hex, Debug, or plain-decimal form. Positive tokens prove the
+    /// structural summary is still present.
+    fn assert_private_fields_hidden(rendered: &str, w: &FullWitness, must_have: &[&str]) {
+        // Field-valued (F) secrets: hex form and F's own Debug form.
+        let mut f_secrets = vec![w.id, w.issuer, w.tag, w.r_q_old, w.r_q_new];
+        if let Some(v) = w.old_leaf_override {
+            f_secrets.push(v);
+        }
+        // SMT path siblings are private witness data too.
+        for (sib, _) in w.inner_path.iter().chain(w.outer_path.iter()) {
+            f_secrets.push(*sib);
+        }
+        for secret in f_secrets {
+            let secret_hex = field_to_hex(&secret);
             let secret_debug = format!("{:?}", secret);
             assert!(
                 !rendered.contains(&secret_hex),
-                "blinding hex {} leaked in FullWitness Debug: {}",
+                "private field hex {} leaked in Debug: {}",
                 secret_hex,
                 rendered
             );
             assert!(
                 !rendered.contains(&secret_debug),
-                "blinding Debug form {:?} leaked: {}",
+                "private field Debug form {:?} leaked: {}",
                 secret,
                 rendered
             );
         }
-        assert!(
-            rendered.contains(REDACTED),
-            "redaction marker missing in FullWitness Debug: {}",
-            rendered
-        );
+        // Plain-decimal secrets (u64 fields).
+        let u64_secrets = [
+            ("kind", w.kind),
+            ("action", w.action),
+            ("budget", w.budget),
+            ("epoch", w.epoch),
+            ("c_e_old", w.c_e_old),
+            ("c_d_old", w.c_d_old),
+            ("c_r_old", w.c_r_old),
+            ("b_old", w.b_old),
+            ("c_e_new", w.c_e_new),
+            ("c_d_new", w.c_d_new),
+            ("c_r_new", w.c_r_new),
+            ("b_new", w.b_new),
+            ("version_old", w.version_old),
+            ("version_new", w.version_new),
+            ("record_epoch_old", w.record_epoch_old),
+            ("record_epoch_new", w.record_epoch_new),
+        ];
+        for (name, value) in u64_secrets {
+            let needle = value.to_string();
+            assert!(
+                !rendered.contains(&needle),
+                "private field {} value {} leaked in Debug: {}",
+                name,
+                needle,
+                rendered
+            );
+        }
         for token in must_have {
             assert!(
                 rendered.contains(token),
-                "non-sensitive token '{}' missing in FullWitness Debug: {}",
+                "structural token '{}' missing in Debug: {}",
                 token,
                 rendered
             );
@@ -1984,41 +2031,38 @@ mod blinding_tests {
     }
 
     #[test]
-    fn f14_1_full_witness_debug_redacts_blindings_keeps_fields() {
-        let mut w = register_witness();
-        // Fixed test blindings (deterministic) replacing the OS-sampled ones.
-        w.r_q_old = F::from(13579u64);
-        w.r_q_new = F::from(24680u64);
+    fn f14_1_r1_full_witness_debug_hides_all_private_fields() {
+        let w = pinned_private_witness();
         let dbg = format!("{:?}", w);
         let pretty = format!("{:#?}", w);
         for rendered in [&dbg, &pretty] {
-            assert_witness_redacted(
+            assert_private_fields_hidden(
                 rendered,
                 &w,
                 &[
                     "FullWitness",
-                    "kind",
-                    "version_old",
-                    "aggregate_old",
                     "inner_path_len",
                     "outer_path_len",
+                    "old_leaf_override_present",
                 ],
             );
         }
     }
 
     #[test]
-    fn f14_1_full_circuit_nested_debug_redacts_witness_blindings() {
-        let mut w = register_witness();
-        w.r_q_old = F::from(13579u64);
-        w.r_q_new = F::from(24680u64);
+    fn f14_1_r1_full_circuit_nested_debug_hides_all_private_fields() {
+        let w = pinned_private_witness();
         let circuit = FullCircuit {
             witness: Some(w.clone()),
         };
         let dbg = format!("{:?}", circuit);
         let pretty = format!("{:#?}", circuit);
         for rendered in [&dbg, &pretty] {
-            assert_witness_redacted(rendered, &w, &["FullCircuit", "FullWitness", "kind"]);
+            assert_private_fields_hidden(
+                rendered,
+                &w,
+                &["FullCircuit", "FullWitness", "inner_path_len"],
+            );
         }
     }
 }

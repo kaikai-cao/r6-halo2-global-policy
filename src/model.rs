@@ -9,6 +9,7 @@
 //! recompute to the supplied digest; we never claim in-circuit signature checks.
 
 use std::collections::HashMap;
+use std::fmt;
 
 use ff::Field;
 use pasta_curves::pallas::Base as F;
@@ -119,7 +120,7 @@ impl RegistryEvent {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct AgentState {
     pub tag: F,
     pub records: Vec<GrantRecord>,
@@ -127,7 +128,28 @@ pub struct AgentState {
     pub version: u64,
     /// Secret blinding for the aggregate commitment. Persisted as part of the
     /// state; never public and never re-sampled during rebuild.
+    ///
+    /// F1.4.1: deliberately NOT printed by `Debug`. Deriving `Debug` here would
+    /// leak this secret through any `println!("{:?}", state)` or nested log.
     pub aggregate_blinding: F,
+}
+
+/// Marker emitted in place of any redacted secret field. Tests assert on this
+/// exact token so redaction is provable without relying on random values.
+pub const REDACTED: &str = "<redacted>";
+
+impl fmt::Debug for AgentState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Print only non-secret fields. `aggregate_blinding` is intentionally
+        // omitted; its value must never appear in any Debug rendering.
+        f.debug_struct("AgentState")
+            .field("tag", &field_to_hex(&self.tag))
+            .field("version", &self.version)
+            .field("aggregate", &self.aggregate)
+            .field("records", &self.records.len())
+            .field("aggregate_blinding", &REDACTED)
+            .finish()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -144,9 +166,25 @@ impl ModelError {
 }
 
 /// Pure-Rust Oracle: owns all agents' states keyed by tag field hex.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct Oracle {
     pub agents: HashMap<String, AgentState>,
+}
+
+impl fmt::Debug for Oracle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // F1.4.1: do not derive Debug. A derived impl would recurse into each
+        // AgentState; although AgentState's own Debug is now redacted, we also
+        // avoid dumping full record vectors here. Only list the non-secret tag
+        // keys together with each state's (already redacted) Debug summary.
+        let mut keys: Vec<&String> = self.agents.keys().collect();
+        keys.sort();
+        f.debug_struct("Oracle")
+            .field("agent_count", &self.agents.len())
+            .field("agent_tags", &keys)
+            .field("agents", &self.agents)
+            .finish()
+    }
 }
 
 impl Oracle {
@@ -586,5 +624,96 @@ mod tests {
         // The old snapshot keeps its own blinding and commitment.
         assert_eq!(o0.agent(&t).unwrap().aggregate_blinding, old_r);
         assert_eq!(o0.commitment_of(t), old_cq);
+    }
+
+    // ---- F1.4.1: secret blinding must not leak through Debug output ----
+
+    /// Helper: a rendered Debug string must not contain any encoding of the
+    /// secret blinding, must carry the redaction marker, and must still expose
+    /// the listed non-sensitive tokens.
+    fn assert_redacted(rendered: &str, secret: &F, must_have: &[&str]) {
+        let secret_hex = field_to_hex(secret);
+        let secret_debug = format!("{:?}", secret);
+        assert!(
+            !rendered.contains(&secret_hex),
+            "blinding hex {} leaked in Debug output: {}",
+            secret_hex,
+            rendered
+        );
+        assert!(
+            !rendered.contains(&secret_debug),
+            "blinding Debug form {:?} leaked in output: {}",
+            secret,
+            rendered
+        );
+        assert!(
+            rendered.contains(REDACTED),
+            "redaction marker missing in output: {}",
+            rendered
+        );
+        for token in must_have {
+            assert!(
+                rendered.contains(token),
+                "non-sensitive token '{}' missing in output: {}",
+                token,
+                rendered
+            );
+        }
+    }
+
+    #[test]
+    fn f14_1_agent_state_debug_redacts_blinding_keeps_fields() {
+        // Fixed test blinding: deterministic, no RNG, no probability.
+        let secret = F::from(123456789u64);
+        let state = AgentState {
+            tag: F::from(7u64),
+            records: vec![GrantRecord {
+                id: F::from(1u64),
+                issuer: F::from(10u64),
+                tag: F::from(7u64),
+                action: ACTION_EXPORT,
+                budget: 30,
+                epoch: 1,
+                status: STATUS_ACTIVE,
+            }],
+            aggregate: Aggregate {
+                c_e: 1,
+                c_d: 0,
+                c_r: 0,
+                b: 30,
+            },
+            version: 5,
+            aggregate_blinding: secret,
+        };
+        let dbg = format!("{:?}", state);
+        let pretty = format!("{:#?}", state);
+        for rendered in [&dbg, &pretty] {
+            assert_redacted(
+                rendered,
+                &secret,
+                &["AgentState", "version", "5", "aggregate", "records"],
+            );
+        }
+    }
+
+    #[test]
+    fn f14_1_oracle_nested_debug_redacts_agent_blinding() {
+        let secret = F::from(987654321u64);
+        let mut o = Oracle::new();
+        let e = reg_event(1, 10, 7, ACTION_EXPORT, 30, 0);
+        apply_register(&mut o, &e).unwrap();
+        // Pin the blinding to a known fixed value for a deterministic assertion.
+        let key = field_to_hex(&F::from(7u64));
+        o.agents.get_mut(&key).unwrap().aggregate_blinding = secret;
+
+        let dbg = format!("{:?}", o);
+        let pretty = format!("{:#?}", o);
+        for rendered in [&dbg, &pretty] {
+            assert_redacted(
+                rendered,
+                &secret,
+                &["Oracle", "agent_count", "1", "agent_tags", "AgentState"],
+            );
+        }
     }
 }

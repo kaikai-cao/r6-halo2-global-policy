@@ -16,6 +16,8 @@
 //! Trust boundary: issuer signatures verified outside by Registry; C_event is the
 //! certified digest. No in-circuit signature, no consensus, no recursion.
 
+use std::fmt;
+
 use ff::Field;
 use halo2_gadgets::poseidon::{
     primitives::{ConstantLength, P128Pow5T3},
@@ -32,13 +34,13 @@ use halo2_proofs::{
 };
 use pasta_curves::pallas::Base as F;
 
-use crate::field::{d_aggregate, d_event, d_node, d_record, poseidon};
-use crate::model::{BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED};
+use crate::field::{d_aggregate, d_event, d_node, d_record, field_to_hex, poseidon};
+use crate::model::{BUDGET_MAX, REDACTED, STATUS_ACTIVE, STATUS_REVOKED};
 use crate::smt::{agent_leaf as outer_agent_leaf, SparseMerkleTree};
 use crate::state::{INNER_DEPTH, OUTER_DEPTH};
 
 /// Private witness for one full transition step.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct FullWitness {
     pub kind: u64, // 1 REGISTER, 2 REVOKE
     pub id: F,
@@ -59,6 +61,9 @@ pub struct FullWitness {
     pub version_new: u64,
     /// Private aggregate blindings persisted in the old/new Agent states.
     /// These replace version in C_Q; version remains a separate public field.
+    ///
+    /// F1.4.1: deliberately NOT printed by `Debug`. A derived impl would emit
+    /// these secrets on any `println!("{:?}", witness)` or nested log.
     pub r_q_old: F,
     pub r_q_new: F,
     pub record_epoch_old: u64,
@@ -70,6 +75,43 @@ pub struct FullWitness {
     // witnesses must set this to None; the circuit gate still rejects any
     // value that differs from the in-circuit ACTIVE record commitment.
     pub old_leaf_override: Option<F>,
+}
+
+impl fmt::Debug for FullWitness {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Print useful, non-secret shape information. Fields are shown as hex
+        // (not via F's own Debug) so the output is deterministic and auditable;
+        // r_q_old / r_q_new are always redacted.
+        f.debug_struct("FullWitness")
+            .field("kind", &self.kind)
+            .field("id", &field_to_hex(&self.id))
+            .field("issuer", &field_to_hex(&self.issuer))
+            .field("tag", &field_to_hex(&self.tag))
+            .field("action", &self.action)
+            .field("budget", &self.budget)
+            .field("epoch", &self.epoch)
+            .field(
+                "aggregate_old",
+                &(self.c_e_old, self.c_d_old, self.c_r_old, self.b_old),
+            )
+            .field(
+                "aggregate_new",
+                &(self.c_e_new, self.c_d_new, self.c_r_new, self.b_new),
+            )
+            .field("version_old", &self.version_old)
+            .field("version_new", &self.version_new)
+            .field("r_q_old", &REDACTED)
+            .field("r_q_new", &REDACTED)
+            .field("record_epoch_old", &self.record_epoch_old)
+            .field("record_epoch_new", &self.record_epoch_new)
+            .field("inner_path_len", &self.inner_path.len())
+            .field("outer_path_len", &self.outer_path.len())
+            .field(
+                "old_leaf_override_is_some",
+                &self.old_leaf_override.is_some(),
+            )
+            .finish()
+    }
 }
 
 impl FullWitness {
@@ -1905,5 +1947,78 @@ mod blinding_tests {
             Err(e) => e,
         };
         println!("wrong new blinding rejected: {:?}", err);
+    }
+
+    // ---- F1.4.1: FullWitness Debug must not leak old/new blindings ----
+
+    fn assert_witness_redacted(rendered: &str, w: &FullWitness, must_have: &[&str]) {
+        for secret in [&w.r_q_old, &w.r_q_new] {
+            let secret_hex = field_to_hex(secret);
+            let secret_debug = format!("{:?}", secret);
+            assert!(
+                !rendered.contains(&secret_hex),
+                "blinding hex {} leaked in FullWitness Debug: {}",
+                secret_hex,
+                rendered
+            );
+            assert!(
+                !rendered.contains(&secret_debug),
+                "blinding Debug form {:?} leaked: {}",
+                secret,
+                rendered
+            );
+        }
+        assert!(
+            rendered.contains(REDACTED),
+            "redaction marker missing in FullWitness Debug: {}",
+            rendered
+        );
+        for token in must_have {
+            assert!(
+                rendered.contains(token),
+                "non-sensitive token '{}' missing in FullWitness Debug: {}",
+                token,
+                rendered
+            );
+        }
+    }
+
+    #[test]
+    fn f14_1_full_witness_debug_redacts_blindings_keeps_fields() {
+        let mut w = register_witness();
+        // Fixed test blindings (deterministic) replacing the OS-sampled ones.
+        w.r_q_old = F::from(13579u64);
+        w.r_q_new = F::from(24680u64);
+        let dbg = format!("{:?}", w);
+        let pretty = format!("{:#?}", w);
+        for rendered in [&dbg, &pretty] {
+            assert_witness_redacted(
+                rendered,
+                &w,
+                &[
+                    "FullWitness",
+                    "kind",
+                    "version_old",
+                    "aggregate_old",
+                    "inner_path_len",
+                    "outer_path_len",
+                ],
+            );
+        }
+    }
+
+    #[test]
+    fn f14_1_full_circuit_nested_debug_redacts_witness_blindings() {
+        let mut w = register_witness();
+        w.r_q_old = F::from(13579u64);
+        w.r_q_new = F::from(24680u64);
+        let circuit = FullCircuit {
+            witness: Some(w.clone()),
+        };
+        let dbg = format!("{:?}", circuit);
+        let pretty = format!("{:#?}", circuit);
+        for rendered in [&dbg, &pretty] {
+            assert_witness_redacted(rendered, &w, &["FullCircuit", "FullWitness", "kind"]);
+        }
     }
 }

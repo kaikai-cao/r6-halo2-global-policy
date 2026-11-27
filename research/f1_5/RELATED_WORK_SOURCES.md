@@ -51,16 +51,15 @@ ePrint 2021/1672；方案 **HARiSA / INS-ARiSA（B-INS-ARiSA）**。
 - https://eprint.iacr.org/2021/1672.pdf
 - https://doi.org/10.1145/3548606.3560677
 
-核查深度：**【摘要】**（ACM 页 + ePrint 摘要；**正文核心机制未读**）。
+核查深度：**【原文片段】**（ePrint abs 页 + 搜索引擎索引的 PDF 正文片段 §1.1、Fig.2/Theorem 2、§V；CORE 镜像下载被反爬拦截，未获完整 PDF）。
 
-摘要关键句：
-- "Accumulators also allow one to track set updates: a new accumulator is obtained by inserting/deleting a given element"
-- "proofs are of constant size regardless of the batch size, and we can preserve privacy"
-- "no scalable solution for proving batch membership proofs when we require zero-knowledge"
-- HARiSA "prover orders of magnitude faster than … Merkle trees"；批量更新类似节省，优于 Ozdemir et al. [USENIX'20]。
-- 引言提到区块链全局状态更新 `S' = S \ {x} ∪ {x'}`。
+正文关键句【原文明确】：
+- §1.1："a new **randomization method for RSA accumulator witnesses** (needed to obtain zero-knowledge) and a new way to prove the accumulator verification in zero-knowledge in a SNARK **without encoding RSA group operations in the constraint system**."
+- Theorem 2（Fig.2 HARiSA）："The construction in fig. 2 for the relation R̃_mem is a secure CP-SNARK: succinct, knowledge-sound under the adaptive root assumption, and **zero-knowledge under the DDH-II assumption**."
+- §V（B-INS-ARiSA）："For set-insertion we need to prove that Acc.Ins(pp,acc,U)=acc′, where acc and acc′ are public but **the set of elements added U is not publicly provided**, but instead a succinct commitment of it c_U. The accumulator acc is assumed to be **trusted** … however for acc′ we do not make this assumption."
+- §1.1：朴素编码 RSA 验证 ≈1.8·m millions constraints；Ozdemir 方案固定成本 5 millions constraints，批次优势阈值 2²⁰ 元素集/≈1300 值。
 
-**限制**：INS-ARiSA 的构造、隐私定义、具体成本未读。"未读到"≠"不存在"。
+**限制**：具体 benchmark 表未完整读取；成本比较停留在原文论述层。"未读到"≠"不存在"。
 
 ## 3. ZKM（身份歧义，任务描述与可靠来源不符）
 
@@ -83,7 +82,21 @@ ePrint 2021/1672；方案 **HARiSA / INS-ARiSA（B-INS-ARiSA）**。
 - 第三方技术分析 PDF §7（签发/撤销累加器的机制转录）：由核查 agent 读取；具体 URL 未固化，故本清单不把它作为主引用。
 - Credo 文档格式对比（实现层佐证）：https://credo.js.org/guides/next/credential-formats
 
-核查深度：**【仓库】官方 README + 【原文片段】官方演示 + 【原文（第三方分析）】§7**；官方 spec 正文未逐节读。
+核查深度：**【原文】官方规范逐字段落 + 独立数学分析 PDF 全文读取（2181 行，§6/§7/§7.2.3）+ 官方 README/演示**。
+
+官方规范逐字关键句【原文明确】：
+- §Introduction："By using the same link secret for every Credential that is issued to the Holder, the Holder can **prove the affiliation of multiple Credentials at presentation time**."
+- §Holder Create and Store Link Secret："This allows for verifiers to verify that all of the credentials used in generating a presentation with attributes from multiple credentials were all issued to the same Holder without requiring the Holder to disclose the unique identifier (link secret)."
+- §Generating a Credential Definition With Revocation Support："The revocation scheme uses a pairing-based dynamic accumulator defined as a variant of the CKS scheme but with a Type 3 elliptic curve pairing instead of a Type 1 pairing."
+
+独立数学分析（https://raw.githubusercontent.com/My-DIGI-ID/eesdi-docs/main/anoncreds%20analysis/Anonymous_Credential_protocol_in_Indy-5.pdf）逐字关键句【原文明确，第三方意见】：
+- §6："a long-term private ID is inserted into every credential as value m1 … setting the random value m1^e … to the same value for all credentials."
+- §7：issuer 发布 `acc_V=∏_{j∈V} g'_{L+1-j}`，holder 用 witness w 证明 `e(g_i,acc_V)=z·e(g,w)`；撤销即从 V 删除索引并更新累加器（§7.3/Table 11）。
+- 该分析 2025 版指出 holder 无法向 verifier 证明 CNR 确属 Cp，"rendering him unable to securely check the revocation status of credentials at all"——**第三方分析意见，非官方规范**，写入论文须标注并核对 v2.0 草案。
+
+WG 笔记（https://lf-hyperledger.atlassian.net/wiki/spaces/ANONCREDS/pages/50331649）【原文明确】：10000 deltas≈500 ms，每 delta 48 字节。
+
+旧版核查的官方 README/演示逐字关键句（保留）：
 
 官方 README 逐字关键句：
 - "Holder binding based on the use of unrevealed identifiers to prevent correlation based a holder identifier."
@@ -130,7 +143,16 @@ ePrint 2025/1724（2025-09-22 收到，11-25 修订）；DOI 10.1007/978-3-032-3
 - 官方仓库：https://github.com/emiliaprotocol/emilia-protocol
 - 项目说明镜像（含 README 转录）：https://mcpservers.org/zh-CN/servers/emiliaprotocol/emilia-protocol
 
-核查深度：**【仓库】IETF draft 摘要与目录 + 官方 README 转录**；draft 正文逐节与源码未读。
+核查深度：**【原文】IETF 草案纯文本已逐节读取**（§1、§1.2、§3 Trust Model、§4/§4.1、§9.1 Reserve、§9.3 Commit、§10 Narrowing Delegation、§15 Cryptographic scope、§16 Privacy）；纯文本链接 https://www.ietf.org/archive/id/draft-schrock-ep-bounded-capability-receipts-00.txt 。
+
+草案正文逐字关键句【原文明确】：
+- §9.1 Reserve："In one serializable transaction … the store MUST: … **reject an unknown, not-yet-valid, expired, or revoked capability**; … reject any already-seen operation ID …; verify that the amount is positive and **no greater than total - consumed - reserved**; increase reserved by the amount; create an operation in state reserved with an **unguessable reservation token** …"
+- §9.3 Commit："decrease reserved, increase consumed by the same amount, and make the operation terminal"；§9.4：不能证明未跨越 effect boundary 则 MUST commit indeterminate 并计费。
+- §10 Narrowing Delegation："A child capability MUST NOT outlive its parent, exceed the authenticated amount delegated from the parent, change unit or scale, or broaden the parent's scope."
+- §3："The **capability store is trusted to serialize state transitions** and retain committed operation records. The effect adapter is trusted …"
+- §15（关键）："This version uses SHA-256 and Ed25519. **It does not provide a post-quantum signature profile or a zero-knowledge receipt.**"
+- §16（关键）："Capability receipts and operation records can reveal spending limits, organizational roles, intended action classes, counterparties, and timing … **Hashing a low-entropy scope or identifier does not make it confidential.**"
+- §1.2：revocation distribution 明确不在范围内（"does not define … revocation distribution"）。
 
 draft 摘要逐字关键句：
 - "A signed token alone cannot enforce a shared budget across replicas, survive retries safely …"

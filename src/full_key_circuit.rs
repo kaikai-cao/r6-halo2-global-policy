@@ -82,20 +82,22 @@ pub struct FullKeyWitness {
     pub inner_new_path_override: Option<Vec<(F, bool)>>,
     /// R6.2-B.1 test fixture only: NEW outer walk sibling override.
     pub outer_new_path_override: Option<Vec<(F, bool)>>,
-    /// R6.2-B.4 test fixture only: field-level overrides for the six aggregate
-    /// count cells `[c_e_old, c_d_old, c_r_old, c_e_new, c_d_new, c_r_new]`.
-    /// Honest witnesses leave this None (counts come from the u64 fields). It
-    /// lets a test inject `old = p-1, new = 0` to exercise modular wrap-around
-    /// and the new old-count range lookups. This does NOT bypass any gate:
-    /// every arithmetic/policy/Poseidon/range constraint still applies to the
-    /// overridden values. Production witness builders never set it.
+    /// R6.2-B.4 / B.4.1 test fixture only: field-level overrides for the six
+    /// aggregate count cells `[c_e_old, c_d_old, c_r_old, c_e_new, c_d_new,
+    /// c_r_new]`. Honest witnesses leave this None (counts come from the u64
+    /// fields). It lets a test inject `old = p-1, new = 0` to exercise modular
+    /// wrap-around and the new old-count range lookups. This does NOT bypass
+    /// any gate: every arithmetic/policy/Poseidon/range constraint still
+    /// applies to the overridden values. B.4.1 restricts the field, its
+    /// builder, its Debug output and its synthesize read path to `cfg(test)`.
+    #[cfg(test)]
     pub agg_count_field_override: Option<[F; 6]>,
 }
 
 impl fmt::Debug for FullKeyWitness {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("FullKeyWitness")
-            .field("base", &self.base)
+        let mut dbg = f.debug_struct("FullKeyWitness");
+        dbg.field("base", &self.base)
             .field("id_bits_override_present", &self.id_bits_override.is_some())
             .field(
                 "tag_bits_override_present",
@@ -108,12 +110,13 @@ impl fmt::Debug for FullKeyWitness {
             .field(
                 "outer_new_path_override_present",
                 &self.outer_new_path_override.is_some(),
-            )
-            .field(
-                "agg_count_field_override_present",
-                &self.agg_count_field_override.is_some(),
-            )
-            .finish()
+            );
+        #[cfg(test)]
+        dbg.field(
+            "agg_count_field_override_present",
+            &self.agg_count_field_override.is_some(),
+        );
+        dbg.finish()
     }
 }
 
@@ -127,6 +130,7 @@ impl FullKeyWitness {
             tag_bits_override: None,
             inner_new_path_override: None,
             outer_new_path_override: None,
+            #[cfg(test)]
             agg_count_field_override: None,
         }
     }
@@ -160,7 +164,9 @@ impl FullKeyWitness {
     }
 
     /// R6.2-B.4 negative fixture: override the six aggregate count cells with
-    /// field values. Test-only; honest witnesses never call this.
+    /// field values. Test-only; honest witnesses never call this. B.4.1 makes
+    /// the fixture unavailable outside `cfg(test)` builds.
+    #[cfg(test)]
     pub fn with_agg_count_fields(mut self, fields: [F; 6]) -> Self {
         self.agg_count_field_override = Some(fields);
         self
@@ -815,9 +821,14 @@ impl Circuit<F> for FullKeyCircuit {
             Some(w) => w,
             None => return Ok(()),
         };
-        // R6.2-B.4 test-only field override for the six aggregate count cells.
-        // `None` for every honest/production witness; see FullKeyWitness doc.
+        // R6.2-B.4 / B.4.1 test-only field override for the six aggregate
+        // count cells. The field and this read exist only in `cfg(test)`
+        // builds; production/non-test builds always take the None path and
+        // assign counts from the u64 witness fields. See FullKeyWitness doc.
+        #[cfg(test)]
         let count_override = full_w.agg_count_field_override;
+        #[cfg(not(test))]
+        let count_override: Option<[F; 6]> = None;
         let w = &full_w.base;
 
         let cells = layouter.assign_region(
@@ -1519,18 +1530,6 @@ mod tests {
         ]
     }
 
-    fn has_lookup_failure(failures: &[VerifyFailure]) -> bool {
-        failures
-            .iter()
-            .any(|f| matches!(f, VerifyFailure::Lookup { .. }))
-    }
-
-    fn has_constraint_failure(failures: &[VerifyFailure]) -> bool {
-        failures
-            .iter()
-            .any(|f| matches!(f, VerifyFailure::ConstraintNotSatisfied { .. }))
-    }
-
     /// Build a REGISTER DELETE witness (action=2, k=0,a=1) so the c_d delta is
     /// +1: useful for the c_d_old modular-wrap-around negative case.
     fn register_delete_witness(tag: u64, first_id: u64, event_id: u64) -> FullKeyWitness {
@@ -1590,9 +1589,9 @@ mod tests {
     }
 
     /// Assert an out-of-domain old-count witness fails *only* through the range
-    /// lookup: no arithmetic/policy/Poseidon (ConstraintNotSatisfied) failure,
-    /// and at least one Lookup failure. This makes the negative attributable to
-    /// the new old-count lookup rather than to another gate.
+    /// lookup: every failure is a `VerifyFailure::Lookup` (so no
+    /// arithmetic/policy/Poseidon `ConstraintNotSatisfied` or any other failure
+    /// source), and the set of failing lookup indices is exactly `{expect_idx}`.
     fn lookup_indices(failures: &[VerifyFailure]) -> Vec<usize> {
         failures
             .iter()
@@ -1607,22 +1606,27 @@ mod tests {
         let bad = w.clone().with_agg_count_fields(f);
         let inst = instance_with_count_fields(w, f);
         let failures = mock_failures(&bad, inst);
-        let indices = lookup_indices(&failures);
+        // B.4.1: encode the report's "unique failure source" claim directly:
+        // non-Lookup failures are rejected as a class, not just one variant.
         assert!(
-            has_lookup_failure(&failures),
-            "{label}: out-of-domain old count must trigger range lookup; got {failures:?}"
-        );
-        assert!(
-            !has_constraint_failure(&failures),
-            "{label}: other gates must stay satisfied so the failure is attributable to lookup; got {failures:?}"
+            !failures.is_empty()
+                && failures
+                    .iter()
+                    .all(|f| matches!(f, VerifyFailure::Lookup { .. })),
+            "{label}: every failure must be a range lookup; got {failures:?}"
         );
         // Range lookups are registered in configure() in array order:
         // 0=budget 1=b_old 2=b_new 3=c_e_new 4=c_d_new 5=c_r_new
-        // 6=c_e_old 7=c_d_old 8=c_r_old. The failing lookup must be the one for
-        // the overridden old count, not a new-count or budget lookup.
-        assert!(
-            indices.contains(&expect_idx),
-            "{label}: expected failing lookup index {expect_idx}, got {indices:?}"
+        // 6=c_e_old 7=c_d_old 8=c_r_old. The failing lookup index set must be
+        // exactly the overridden old count, not a new-count or budget lookup.
+        // Duplicate reports at the same index are tolerated; any other index
+        // is not.
+        let indices: std::collections::BTreeSet<usize> =
+            lookup_indices(&failures).into_iter().collect();
+        let expected: std::collections::BTreeSet<usize> = [expect_idx].into_iter().collect();
+        assert_eq!(
+            indices, expected,
+            "{label}: failing lookup index set must be {{{expect_idx}}}, got {indices:?}"
         );
     }
 

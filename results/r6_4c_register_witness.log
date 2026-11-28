@@ -1,0 +1,7 @@
+DIAG,R6.4-C,k=18,scenario=REGISTER,stop_after=witness,pid=33748
+STAGE,metadata,START,epoch_ms=1795864646319,since_start_ms=0
+CIRCUIT,minimum_rows=8,blinding_factors=5,advice_columns=85,fixed_columns=10,instance_columns=1,selectors=19
+STAGE,metadata,END,epoch_ms=1795864646320,since_start_ms=0,elapsed_ms=0,ws_mb=9.5,private_mb=2.1,peak_ws_mb=9.5,peak_private_mb=2.1,samples=1
+STAGE,witness,START,epoch_ms=1795864646320,since_start_ms=0
+SCENARIO,R6.4-C,two_agents=true,tag_a=7,tag_b=8,revoke=false,outer_path_len=256,b_records=1,ab_sibling_changed_levels=[3],old_root=0x3f67f1afa64ca1f05ab62474d770a226705d2ca2e7197ab017d859cc07ef1729,new_root=0x0d48ef43ae115af116ba25cb68afd72f0fcf5cb72d56499ac58b82b3acee153d
+STAGE,witness,END,epoch_ms=1795864647045,since_start_ms=725,elapsed_ms=725,ws_mb=10.0,private_mb=2.4,peak_ws_mb=10.1,peak_private_mb=2.5,samples=14

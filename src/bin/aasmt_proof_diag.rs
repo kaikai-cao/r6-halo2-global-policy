@@ -26,7 +26,7 @@ use rand::{rngs::StdRng, SeedableRng};
 use r6f_halo2_state_transition::aasmt_circuit::{
     aasmt_circuit_metadata, aasmt_tree_of, build_aasmt_witness, AasmtCircuit, AasmtWitness,
 };
-use r6f_halo2_state_transition::f12::apply_event;
+use r6f_halo2_state_transition::f12::{apply_event, full_outer_tree_of};
 use r6f_halo2_state_transition::model::{EventKind, Oracle, RegistryEvent, ACTION_EXPORT};
 
 const MB: f64 = 1024.0 * 1024.0;
@@ -206,8 +206,19 @@ fn ev(
     }
 }
 
+/// R6.4-C: two-Agent real-proof scenario. Agent A (tag=7) is the update
+/// target; Agent B (tag=8) holds one legal EXPORT grant and stays UNCHANGED
+/// in both old and new states. `build_aasmt_witness` derives the outer path
+/// from `full_outer_tree_of(before).path_full(tag_A)`, so A's 256-layer
+/// sibling path carries B's real subtree -- the equality gates added in
+/// R6.4-B.1 therefore bind a non-empty sibling during a real proof.
+/// No negative-test fixture (`outer_new_path`) is used.
 fn scenario(revoke: bool) -> (AasmtWitness, Vec<F>) {
+    let tag_a = F::from(7u64);
+    let tag_b = F::from(8u64);
     let mut oracle = Oracle::new();
+
+    // A's old grant(s).
     apply_event(
         &mut oracle,
         &ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0),
@@ -218,7 +229,13 @@ fn scenario(revoke: bool) -> (AasmtWitness, Vec<F>) {
             &ev(EventKind::Register, 2, 11, 7, ACTION_EXPORT, 5, 1),
         );
     }
+    // B: one legal grant, present in BOTH old and new states, never updated.
+    apply_event(
+        &mut oracle,
+        &ev(EventKind::Register, 1, 20, 8, ACTION_EXPORT, 10, 0),
+    );
     let before = oracle.clone();
+
     let event = if revoke {
         ev(EventKind::Revoke, 1, 10, 7, ACTION_EXPORT, 10, 2)
     } else {
@@ -226,9 +243,66 @@ fn scenario(revoke: bool) -> (AasmtWitness, Vec<F>) {
     };
     apply_event(&mut oracle, &event);
     let w = build_aasmt_witness(&before, &oracle, &event);
-    let t0 = aasmt_tree_of(before.agent(&F::from(7u64)).unwrap());
-    let t1 = aasmt_tree_of(oracle.agent(&F::from(7u64)).unwrap());
+
+    let t0 = aasmt_tree_of(before.agent(&tag_a).unwrap());
+    let t1 = aasmt_tree_of(oracle.agent(&tag_a).unwrap());
     let inst = w.instance(t0.root().0, t1.root().0);
+
+    // Host-side sanity (NOT a circuit proof):
+    //  (a) B is unchanged between old and new states;
+    //  (b) A's outer sibling path in the A+B tree differs from the A-only
+    //      control tree at the real A/B divergence level. This proves the
+    //      256 sibling cells bound by R6.4-B.1's equality include B's real
+    //      non-empty subtree (not a run of empty-tree hashes);
+    //  (c) old/new global roots differ, i.e. A genuinely updated.
+    let b0 = before.agent(&tag_b).unwrap();
+    let b1 = oracle.agent(&tag_b).unwrap();
+    assert_eq!(b0.records.len(), b1.records.len(), "B record count changed");
+    assert_eq!(b0.aggregate, b1.aggregate, "B aggregate changed");
+    assert_eq!(
+        b0.aggregate_blinding, b1.aggregate_blinding,
+        "B aggregate blinding changed"
+    );
+
+    // Control: identical A, but WITHOUT B. Same A events -> same A leaf, so
+    // any path difference is exactly B's real subtree contribution.
+    let mut only_a = Oracle::new();
+    apply_event(
+        &mut only_a,
+        &ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0),
+    );
+    if revoke {
+        apply_event(
+            &mut only_a,
+            &ev(EventKind::Register, 2, 11, 7, ACTION_EXPORT, 5, 1),
+        );
+    }
+    let path_a_only = full_outer_tree_of(&only_a).path_full(&tag_a);
+    let changed_levels: Vec<usize> = (0..w.base.outer_path.len())
+        .filter(|&i| w.base.outer_path[i].0 != path_a_only[i].0)
+        .collect();
+    assert!(
+        !changed_levels.is_empty(),
+        "B's presence must change A's outer sibling path (non-empty subtree)"
+    );
+    assert!(
+        changed_levels.contains(&3),
+        "A/B divergence level 3 must be among changed sibling levels: {changed_levels:?}"
+    );
+
+    assert_ne!(
+        inst[0], inst[1],
+        "old/new global root must differ after A update"
+    );
+    println!(
+        "SCENARIO,R6.4-C,two_agents=true,tag_a=7,tag_b=8,revoke={},outer_path_len={},b_records={},ab_sibling_changed_levels={:?},old_root={:?},new_root={:?}",
+        revoke,
+        w.base.outer_path.len(),
+        b0.records.len(),
+        changed_levels,
+        inst[0],
+        inst[1]
+    );
     (w, inst)
 }
 
@@ -246,7 +320,7 @@ fn main() {
     let label = if revoke { "REVOKE" } else { "REGISTER" };
 
     println!(
-        "DIAG,R6.3-E,k={k},scenario={label},stop_after={stop},pid={}",
+        "DIAG,R6.4-C,k={k},scenario={label},stop_after={stop},pid={}",
         std::process::id()
     );
     let diag = Diag::new();

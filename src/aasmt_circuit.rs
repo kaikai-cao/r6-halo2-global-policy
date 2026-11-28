@@ -1540,6 +1540,49 @@ pub fn build_aasmt_witness(before: &Oracle, after: &Oracle, event: &RegistryEven
     AasmtWitness::new(base, path0, path1)
 }
 
+/// Circuit-shape metadata for R6.3-E diagnostics. Reads the same
+/// `ConstraintSystem` that `keygen_vk` builds; it does not add or relax gates.
+#[derive(Debug, Clone, Copy)]
+pub struct AasmtCircuitMetadata {
+    pub minimum_rows: usize,
+    pub advice_columns: usize,
+    pub fixed_columns: usize,
+    pub instance_columns: usize,
+    pub selectors: usize,
+    pub blinding_factors: usize,
+}
+
+fn pinned_count(debug: &str, key: &str) -> usize {
+    let needle = format!("{key}: ");
+    debug
+        .find(&needle)
+        .and_then(|i| {
+            let rest = &debug[i + needle.len()..];
+            let end = rest
+                .find(|c: char| !c.is_ascii_digit())
+                .unwrap_or(rest.len());
+            rest[..end].parse().ok()
+        })
+        .unwrap_or(0)
+}
+
+/// Public diagnostic accessor for the AASMT circuit shape. Halo2 keeps the
+/// column counters private, so they are read from its `PinnedConstraintSystem`
+/// Debug representation (a read-only view of the same `ConstraintSystem`).
+pub fn aasmt_circuit_metadata() -> AasmtCircuitMetadata {
+    let mut cs = ConstraintSystem::<F>::default();
+    let _ = AasmtCircuit::configure(&mut cs);
+    let pinned = format!("{:?}", cs.pinned());
+    AasmtCircuitMetadata {
+        minimum_rows: cs.minimum_rows(),
+        advice_columns: pinned_count(&pinned, "num_advice_columns"),
+        fixed_columns: pinned_count(&pinned, "num_fixed_columns"),
+        instance_columns: pinned_count(&pinned, "num_instance_columns"),
+        selectors: pinned_count(&pinned, "num_selectors"),
+        blinding_factors: cs.blinding_factors(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

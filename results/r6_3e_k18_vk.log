@@ -1,0 +1,7 @@
+DIAG,R6.3-E,k=18,scenario=REGISTER,stop_after=keygen_vk,pid=35976
+STAGE,witness,START,epoch_ms=1795857362892,since_start_ms=0
+STAGE,witness,END,epoch_ms=1795857363503,since_start_ms=610,elapsed_ms=610,ws_mb=9.8,private_mb=2.4,peak_ws_mb=9.8,peak_private_mb=2.4,samples=13
+STAGE,params,START,epoch_ms=1795857363503,since_start_ms=610
+thread 'main' (38220) panicked at src\bin\aasmt_proof_diag.rs:265:67:
+create params cache: Os { code: 3, kind: NotFound, message: "系统找不到指定的路径。" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

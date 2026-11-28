@@ -1,0 +1,13 @@
+DIAG,R6.3-E,k=18,scenario=REGISTER,stop_after=keygen_vk,pid=31872
+STAGE,metadata,START,epoch_ms=1795857964280,since_start_ms=0
+CIRCUIT,minimum_rows=8,blinding_factors=5,advice_columns=85,fixed_columns=10,instance_columns=1,selectors=19
+STAGE,metadata,END,epoch_ms=1795857964281,since_start_ms=0,elapsed_ms=0,ws_mb=9.5,private_mb=2.1,peak_ws_mb=9.5,peak_private_mb=2.1,samples=1
+STAGE,witness,START,epoch_ms=1795857964281,since_start_ms=0
+STAGE,witness,END,epoch_ms=1795857964948,since_start_ms=668,elapsed_ms=667,ws_mb=10.0,private_mb=2.5,peak_ws_mb=10.0,peak_private_mb=2.5,samples=12
+STAGE,params,START,epoch_ms=1795857964948,since_start_ms=668
+PARAMS,cache=miss,path=D:\Research\r6-halo2-global-policy/results/r6_3e_params_k18.bin
+STAGE,params,END,epoch_ms=1795858057959,since_start_ms=93679,elapsed_ms=93011,ws_mb=43.6,private_mb=36.9,peak_ws_mb=67.6,peak_private_mb=60.5,samples=1782
+STAGE,shape,START,epoch_ms=1795858057960,since_start_ms=93679
+STAGE,shape,END,epoch_ms=1795858057960,since_start_ms=93679,elapsed_ms=0,ws_mb=43.6,private_mb=36.9,peak_ws_mb=43.6,peak_private_mb=36.9,samples=0
+STAGE,keygen_vk,START,epoch_ms=1795858057960,since_start_ms=93679
+STAGE,keygen_vk,END,epoch_ms=1795858084356,since_start_ms=120075,elapsed_ms=26396,ws_mb=44.2,private_mb=37.6,peak_ws_mb=1847.8,peak_private_mb=1844.9,samples=506

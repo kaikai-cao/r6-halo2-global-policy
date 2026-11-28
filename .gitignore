@@ -1,2 +1,4 @@
 /target/
+/target-nomulticore/
 *.log
+/results/r6_3e_params_k*.bin

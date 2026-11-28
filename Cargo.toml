@@ -17,5 +17,10 @@ rand = { version = "0.10", features = ["sys_rng", "std_rng"] }
 rand_core = "0.10"
 blake2b_simd = { version = "1", default-features = false, features = ["std"] }
 
+[features]
+# R6.3-E: build-only switch for Halo2's rayon backend. It changes scheduling,
+# not circuit constraints, public inputs, or witness semantics.
+multicore = ["halo2_proofs/multicore"]
+
 [profile.release]
 opt-level = 3

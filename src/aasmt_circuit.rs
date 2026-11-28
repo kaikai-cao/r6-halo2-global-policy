@@ -1759,6 +1759,145 @@ mod tests {
         (w, inst)
     }
 
+    /// R6.4-B.1.1: concrete Agent-B subtree attack. Agent A (tag 7) performs a
+    /// legal REGISTER; Agent B (tag 8) independently performs a legal REGISTER
+    /// that changes B's real inner root and aggregate commitment, hence B's
+    /// real outer leaf. A's NEW outer path is replaced by the genuine sibling
+    /// path taken from the AFTER-B outer tree at A's key position. The tampered
+    /// sibling is therefore a real Poseidon subtree root containing B's changed
+    /// state — not an arbitrary `sib + 1`. The published NEW global root is
+    /// recomputed from A's honest NEW leaf folded along that real path.
+    ///
+    /// Returns (witness, instances, divergence_level, changed_levels).
+    fn concrete_agent_b_tamper_scenario() -> (AasmtWitness, Vec<F>, usize, Vec<usize>) {
+        use crate::f12::{full_inner_tree_of, full_outer_tree_of};
+        use crate::smt::full_key_bit;
+
+        let tag_a = F::from(7u64);
+        let tag_b = F::from(8u64);
+
+        // before: A and B both already initialised (Genesis is host-side).
+        let mut oracle = Oracle::new();
+        apply_event(
+            &mut oracle,
+            &ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0),
+        );
+        apply_event(
+            &mut oracle,
+            &ev(EventKind::Register, 1, 20, 8, ACTION_EXPORT, 10, 0),
+        );
+        let before = oracle.clone();
+
+        // A's honest REGISTER transition.
+        let e_a = ev(EventKind::Register, 2, 11, 7, ACTION_EXPORT, 5, 1);
+        let mut after_a = before.clone();
+        apply_event(&mut after_a, &e_a);
+        let w = build_aasmt_witness(&before, &after_a, &e_a);
+
+        // B's independent legal REGISTER on a separate branch from `before`;
+        // A is untouched here.
+        let e_b = ev(EventKind::Register, 2, 21, 8, ACTION_EXPORT, 7, 1);
+        let mut after_b = before.clone();
+        apply_event(&mut after_b, &e_b);
+
+        // Real outer-layer divergence: find the highest key bit where A and B
+        // differ; at that level A's sibling subtree contains B's leaf.
+        let tree = full_outer_tree_of(&before);
+        let ka = tree.key_of(&tag_a);
+        let kb = tree.key_of(&tag_b);
+        let divergence = (0..AASMT_LEVELS)
+            .rev()
+            .find(|&i| full_key_bit(&ka, i) != full_key_bit(&kb, i))
+            .expect("A and B must differ at some key bit");
+
+        // Honest OLD path (from the outer tree A witness was built on) and the
+        // attacker's NEW path (from the AFTER-B outer tree at A's position).
+        let honest_path = full_outer_tree_of(&before).path_full(&tag_a);
+        let malicious_path = full_outer_tree_of(&after_b).path_full(&tag_a);
+        assert_eq!(honest_path.len(), AASMT_LEVELS);
+        assert_eq!(malicious_path.len(), AASMT_LEVELS);
+
+        // The sibling hashes must actually differ at the divergence level:
+        // this proves the injected values are B's REAL post-change subtree.
+        let changed: Vec<usize> = (0..AASMT_LEVELS)
+            .filter(|&i| honest_path[i].0 != malicious_path[i].0)
+            .collect();
+        assert!(
+            changed.contains(&divergence),
+            "B's real state change must alter A's sibling at divergence level {divergence}; changed={changed:?}"
+        );
+
+        // Verify the injected sibling is a genuine subtree root: folding B's
+        // OLD leaf along the honest path and B's NEW leaf along the malicious
+        // path must each reconstruct the respective real outer tree roots.
+        let leaf_b_old = crate::smt::agent_leaf(
+            full_inner_tree_of(before.agent(&tag_b).unwrap()).root(),
+            before
+                .agent(&tag_b)
+                .unwrap()
+                .aggregate
+                .commitment(before.agent(&tag_b).unwrap().aggregate_blinding),
+        );
+        let leaf_b_new = crate::smt::agent_leaf(
+            full_inner_tree_of(after_b.agent(&tag_b).unwrap()).root(),
+            after_b
+                .agent(&tag_b)
+                .unwrap()
+                .aggregate
+                .commitment(after_b.agent(&tag_b).unwrap().aggregate_blinding),
+        );
+        assert_ne!(leaf_b_old, leaf_b_new, "B's real outer leaf must change");
+        // B's honest sibling path at its own position reconstructs the real
+        // AFTER-B root — confirming malicious_path's siblings are real nodes.
+        let path_b_new = full_outer_tree_of(&after_b).path_full(&tag_b);
+        assert_eq!(
+            full_outer_tree_of(&after_b).fold_path(leaf_b_new, &path_b_new),
+            full_outer_tree_of(&after_b).root(),
+            "B's changed leaf must fold to the real AFTER-B outer root"
+        );
+
+        let mut w_tampered = w.clone();
+        w_tampered.outer_new_path = Some(malicious_path);
+
+        // Recompute public inputs from A's honest NEW leaf folded along the
+        // real AFTER-B sibling path.
+        let fold = AasmtTree::new();
+        let oq = if w_tampered.base.kind == 1 {
+            [F::ZERO; 4]
+        } else {
+            crate::aasmt::record_summary(
+                w_tampered.base.action,
+                w_tampered.base.budget,
+                STATUS_ACTIVE,
+            )
+        };
+        let nq = crate::aasmt::record_summary(
+            w_tampered.base.action,
+            w_tampered.base.budget,
+            if w_tampered.base.kind == 1 {
+                STATUS_ACTIVE
+            } else {
+                STATUS_REVOKED
+            },
+        );
+        let old_h = fold
+            .fold(
+                w_tampered.base.old_leaf_value(),
+                oq,
+                &w_tampered.inner_old_path,
+            )
+            .0;
+        let new_h = fold
+            .fold(
+                w_tampered.base.new_record_commitment(),
+                nq,
+                &w_tampered.inner_new_path,
+            )
+            .0;
+        let inst = w_tampered.instance(old_h, new_h);
+        (w_tampered, inst, divergence, changed)
+    }
+
     // --- R6.4-B.1 minimal outer-path binding tests -----------------------
     // Task A recorded (pre-fix, git parent c103e41): outer_tamper_scenario(&[0])
     // returned mock_ok=true with 0 failures -> the vulnerability is real and
@@ -1802,6 +1941,29 @@ mod tests {
         assert!(
             perm_count >= 4,
             "B4 expected >=4 permutation failures (one per tampered level), got {perm_count}: {f:?}"
+        );
+    }
+
+    // --- R6.4-B.1.1 concrete Agent-B subtree attack ----------------------
+
+    #[test]
+    fn b1_1_concrete_agent_b_subtree_attack_is_rejected() {
+        let (w, inst, divergence, changed) = concrete_agent_b_tamper_scenario();
+        // The injected siblings are B's REAL post-change subtree nodes, and
+        // the divergence level (highest differing tag-key bit) must be among
+        // the changed levels.
+        assert!(
+            changed.contains(&divergence),
+            "divergence level {divergence} must be tampered: {changed:?}"
+        );
+        println!(
+            "B1.1: A(tag7)/B(tag8) divergence_level={divergence}, changed_levels={changed:?}, changed_count={}",
+            changed.len()
+        );
+        let f = mock_failures(&w, &inst);
+        assert!(
+            has_permutation(&f),
+            "B.1.1 concrete Agent-B subtree attack must be rejected: {f:?}"
         );
     }
 

@@ -45,6 +45,11 @@ pub fn d_node() -> F {
 pub fn d_event() -> F {
     label_to_field("R6F-D-EVENT-v1")
 }
+/// R6.3-D: domain tag for aggregate-authenticated SMT internal nodes.
+/// Distinct from `d_node()` so the frozen hash-only trees are unaffected.
+pub fn d_aasmt_node() -> F {
+    label_to_field("R6F-D-AASMTNODE-v1")
+}
 
 #[cfg(test)]
 mod tests {

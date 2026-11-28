@@ -5,6 +5,8 @@
 //! binding the certified event digest, old/new roots and version. No recursion;
 //! issuer signatures are verified outside the circuit by the Registry.
 
+pub mod aasmt;
+pub mod aasmt_circuit;
 pub mod agg_circuit;
 pub mod chain;
 pub mod f12;

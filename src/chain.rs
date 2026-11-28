@@ -23,6 +23,14 @@
 //! Scope boundary: this enforces linkage given a trusted anchor. It does NOT
 //! prevent replay of an already-accepted OLD chain (anti-rollback), does NOT
 //! coordinate multiple verifiers, and provides NO consensus/finality.
+//!
+//! R6.2-B.3.1: the ONLY public chain-verification entry point is
+//! [`verify_chain`], which always constructs `Halo2StepVerifier` internally and
+//! therefore always performs a real `verify_proof()` per step. The injectable
+//! `StepVerifier` abstraction and `ChainVerifier` wrapper are crate-private;
+//! external callers cannot substitute a mock verifier for the production path.
+//! Version increments use `checked_add(1)` and report `ChainError::
+//! VersionOverflow` instead of silently saturating at `u64::MAX`.
 
 use ff::PrimeField;
 use halo2_proofs::{
@@ -82,24 +90,35 @@ pub enum ChainError {
     ContinuityMismatch { index: usize, field: &'static str },
     /// A step's new version was not exactly old version + 1.
     NonSequentialVersion { index: usize },
+    /// A step's old version is `u64::MAX`, so `old + 1` is not representable.
+    /// Distinct from `NonSequentialVersion`: this is arithmetic overflow, not
+    /// a linkage break, and it fails the whole chain (R6.2-B.3.1).
+    VersionOverflow { index: usize },
 }
 
 /// Minimal abstraction over "verify one Halo2 proof against one instance".
-/// The production implementation is `Halo2StepVerifier`; tests may inject
-/// their own implementation, but EVERY implementation must perform a real
-/// proof check -- `verify_chain` never skips this call.
-pub trait StepVerifier {
+///
+/// CRATE-PRIVATE (R6.2-B.3.1): this trait exists only so in-crate tests can
+/// inject an `AcceptAll`/`AlwaysFail` stub to isolate *chain-linkage* logic.
+/// It is deliberately NOT part of the public API: external callers cannot
+/// implement it and cannot inject a mock through the production entry point
+/// [`verify_chain`], which always builds `Halo2StepVerifier` itself.
+trait StepVerifier {
     fn verify(&self, proof: &[u8], instance: &[F]) -> Result<(), ()>;
 }
 
 /// Production verifier backed by the real Halo2 `verify_proof`.
-pub struct Halo2StepVerifier<'a> {
+///
+/// CRATE-PRIVATE (R6.2-B.3.1): constructed only inside the public
+/// [`verify_chain`] entry point. External callers never name this type and
+/// therefore cannot bypass real proof verification.
+struct Halo2StepVerifier<'a> {
     params: &'a Params<vesta::Affine>,
     vk: &'a VerifyingKey<vesta::Affine>,
 }
 
 impl<'a> Halo2StepVerifier<'a> {
-    pub fn new(params: &'a Params<vesta::Affine>, vk: &'a VerifyingKey<vesta::Affine>) -> Self {
+    fn new(params: &'a Params<vesta::Affine>, vk: &'a VerifyingKey<vesta::Affine>) -> Self {
         Self { params, vk }
     }
 }
@@ -163,59 +182,73 @@ pub fn compare_checkpoints(
     }
 }
 
-/// The verifier-side chain checker.
-pub struct ChainVerifier<'a, V: StepVerifier> {
-    verifier: &'a V,
+/// Internal generic chain checker. CRATE-PRIVATE: only in-crate tests inject a
+/// `StepVerifier` stub into this function to isolate *linkage* logic. All
+/// production calls go through the public [`verify_chain`] entry point.
+fn verify_chain_internal<V: StepVerifier>(
+    verifier: &V,
+    anchor: &ChainAnchor,
+    proofs: &[SingleStepProof],
+) -> Result<ChainCheckpoint, ChainError> {
+    if proofs.is_empty() {
+        return Err(ChainError::EmptyProofList);
+    }
+    let mut current = anchor.clone();
+    for (i, step) in proofs.iter().enumerate() {
+        // 1. layout guard (before indexing instance)
+        if step.instance.len() != INSTANCE_LEN {
+            return Err(ChainError::MalformedInstance {
+                index: i,
+                len: step.instance.len(),
+            });
+        }
+        // 2. REAL per-step Halo2 verification -- never skipped.
+        verifier
+            .verify(&step.proof, &step.instance)
+            .map_err(|_| ChainError::InvalidProof { index: i })?;
+        // 3. old checkpoint from this proof's instance
+        let old = checkpoint_from_instance(&step.instance, true, i)?;
+        // 4. Genesis anchor (first) or continuity (later) -- whole triple
+        if i == 0 {
+            if let Some(field) = compare_checkpoints(&current, &old) {
+                return Err(ChainError::GenesisMismatch { field });
+            }
+        } else if let Some(field) = compare_checkpoints(&current, &old) {
+            return Err(ChainError::ContinuityMismatch { index: i, field });
+        }
+        // 5. new checkpoint legality: version advances by exactly one.
+        //    checked_add (not saturating_add) so u64::MAX cannot saturate into
+        //    a "valid" self-loop; overflow fails the ENTIRE chain.
+        let expected_version = old
+            .version
+            .checked_add(1)
+            .ok_or(ChainError::VersionOverflow { index: i })?;
+        let new = checkpoint_from_instance(&step.instance, false, i)?;
+        if new.version != expected_version {
+            return Err(ChainError::NonSequentialVersion { index: i });
+        }
+        // 6. commit locally ONLY after all checks above passed.
+        current = new;
+    }
+    Ok(current)
 }
 
-impl<'a, V: StepVerifier> ChainVerifier<'a, V> {
-    pub fn new(verifier: &'a V) -> Self {
-        Self { verifier }
-    }
-
-    /// Verify a whole chain from `anchor`. On success return the final
-    /// checkpoint; on ANY failure return `Err` and expose no partial state.
-    pub fn verify_chain(
-        &self,
-        anchor: &ChainAnchor,
-        proofs: &[SingleStepProof],
-    ) -> Result<ChainCheckpoint, ChainError> {
-        if proofs.is_empty() {
-            return Err(ChainError::EmptyProofList);
-        }
-        let mut current = anchor.clone();
-        for (i, step) in proofs.iter().enumerate() {
-            // 1. layout guard (before indexing instance)
-            if step.instance.len() != INSTANCE_LEN {
-                return Err(ChainError::MalformedInstance {
-                    index: i,
-                    len: step.instance.len(),
-                });
-            }
-            // 2. REAL per-step Halo2 verification -- never skipped.
-            self.verifier
-                .verify(&step.proof, &step.instance)
-                .map_err(|_| ChainError::InvalidProof { index: i })?;
-            // 3. old checkpoint from this proof's instance
-            let old = checkpoint_from_instance(&step.instance, true, i)?;
-            // 4. Genesis anchor (first) or continuity (later) -- whole triple
-            if i == 0 {
-                if let Some(field) = compare_checkpoints(&current, &old) {
-                    return Err(ChainError::GenesisMismatch { field });
-                }
-            } else if let Some(field) = compare_checkpoints(&current, &old) {
-                return Err(ChainError::ContinuityMismatch { index: i, field });
-            }
-            // 5. new checkpoint legality: version advances by exactly one.
-            let new = checkpoint_from_instance(&step.instance, false, i)?;
-            if new.version != old.version.saturating_add(1) {
-                return Err(ChainError::NonSequentialVersion { index: i });
-            }
-            // 6. commit locally ONLY after all checks above passed.
-            current = new;
-        }
-        Ok(current)
-    }
+/// The single PUBLIC production chain-verification entry point (R6.2-B.3.1).
+///
+/// It constructs the real `Halo2StepVerifier` from verifier-owned `params`/`vk`
+/// and delegates to the internal checker. External callers have no parameter
+/// or trait through which to inject a mock: `StepVerifier`, `ChainVerifier`-era
+/// injection and `Halo2StepVerifier` are all crate-private. The supplied
+/// `params`/`vk` and `anchor` are trusted verifier configuration, never derived
+/// from the proofs under verification.
+pub fn verify_chain(
+    params: &Params<vesta::Affine>,
+    vk: &VerifyingKey<vesta::Affine>,
+    anchor: &ChainAnchor,
+    proofs: &[SingleStepProof],
+) -> Result<ChainCheckpoint, ChainError> {
+    let verifier = Halo2StepVerifier::new(params, vk);
+    verify_chain_internal(&verifier, anchor, proofs)
 }
 
 #[cfg(test)]
@@ -276,9 +309,8 @@ mod tests {
                 Ok(())
             }
         }
-        let v = ChainVerifier::new(&NeverVerify);
         assert_eq!(
-            v.verify_chain(&cp(1, 2, 0), &[]).unwrap_err(),
+            verify_chain_internal(&NeverVerify, &cp(1, 2, 0), &[]).unwrap_err(),
             ChainError::EmptyProofList
         );
         let bad = SingleStepProof {
@@ -287,7 +319,7 @@ mod tests {
             label: "short".to_string(),
         };
         assert_eq!(
-            v.verify_chain(&cp(1, 2, 0), &[bad]).unwrap_err(),
+            verify_chain_internal(&NeverVerify, &cp(1, 2, 0), &[bad]).unwrap_err(),
             ChainError::MalformedInstance { index: 0, len: 1 }
         );
     }
@@ -318,7 +350,6 @@ mod tests {
 
     #[test]
     fn b3_t6_version_only_break_rejected_by_verify_chain() {
-        let v = ChainVerifier::new(&AcceptAll);
         let anchor = cp(1, 2, 0);
         let first_new = cp(10, 20, 1);
         let s1 = SingleStepProof {
@@ -335,7 +366,7 @@ mod tests {
             label: "s2".into(),
         };
         assert_eq!(
-            v.verify_chain(&anchor, &[s1, s2]).unwrap_err(),
+            verify_chain_internal(&AcceptAll, &anchor, &[s1, s2]).unwrap_err(),
             ChainError::ContinuityMismatch {
                 index: 1,
                 field: "version"
@@ -345,7 +376,6 @@ mod tests {
 
     #[test]
     fn b3_t7_cq_only_break_rejected_by_verify_chain() {
-        let v = ChainVerifier::new(&AcceptAll);
         let anchor = cp(1, 2, 0);
         let first_new = cp(10, 20, 1);
         let s1 = SingleStepProof {
@@ -362,7 +392,7 @@ mod tests {
             label: "s2".into(),
         };
         assert_eq!(
-            v.verify_chain(&anchor, &[s1, s2]).unwrap_err(),
+            verify_chain_internal(&AcceptAll, &anchor, &[s1, s2]).unwrap_err(),
             ChainError::ContinuityMismatch {
                 index: 1,
                 field: "c_q"
@@ -381,7 +411,6 @@ mod tests {
                 Err(())
             }
         }
-        let v = ChainVerifier::new(&AlwaysFail);
         let inst = vec![
             F::from(1u64),
             F::from(2u64),
@@ -397,8 +426,109 @@ mod tests {
             label: "fail".into(),
         };
         assert_eq!(
-            v.verify_chain(&cp(1, 6, 4), &[step]).unwrap_err(),
+            verify_chain_internal(&AlwaysFail, &cp(1, 6, 4), &[step]).unwrap_err(),
             ChainError::InvalidProof { index: 0 }
+        );
+    }
+
+    // ---------------- R6.2-B.3.1 ----------------
+
+    /// B3.1-T3: the public production entry point has a FIXED 4-parameter
+    /// signature (params, vk, anchor, proofs). There is no generic `V` and no
+    /// `&dyn StepVerifier` slot, so an external caller cannot inject a mock.
+    /// Taking this function pointer type-checks that fact at compile time.
+    #[test]
+    fn b3_1_t3_production_entry_has_no_injection_slot() {
+        let _fixed: fn(
+            &Params<vesta::Affine>,
+            &VerifyingKey<vesta::Affine>,
+            &ChainAnchor,
+            &[SingleStepProof],
+        ) -> Result<ChainCheckpoint, ChainError> = verify_chain;
+        // `StepVerifier`/`ChainVerifier`/`Halo2StepVerifier` are private to this
+        // module; code outside `chain.rs` cannot name them (enforced by Rust's
+        // privacy rules, verified in Task 1 source review).
+    }
+
+    /// B3.1-T4: the test-only Mock path still works -- T6/T7 field isolation
+    /// uses the internal generic checker with an AcceptAll stub. This test
+    /// confirms that capability is retained after visibility tightening.
+    #[test]
+    fn b3_1_t4_internal_mock_path_retained() {
+        let anchor = cp(1, 2, 0);
+        let s1 = SingleStepProof {
+            proof: vec![0xAA],
+            instance: step_instance(&anchor, &cp(10, 20, 1)),
+            label: "s1".into(),
+        };
+        // AcceptAll lets the linkage logic run without a real proof check.
+        let ok = verify_chain_internal(&AcceptAll, &anchor, &[s1]);
+        assert_eq!(ok.unwrap().version, 1);
+    }
+
+    /// B3.1-T5: an ordinary version increment (v -> v+1) still succeeds.
+    #[test]
+    fn b3_1_t5_ordinary_version_increment_ok() {
+        let anchor = cp(1, 2, 0);
+        let s1 = SingleStepProof {
+            proof: vec![0xAA],
+            instance: step_instance(&anchor, &cp(10, 20, 1)),
+            label: "s1".into(),
+        };
+        let s2_old = cp(10, 20, 1);
+        let s2 = SingleStepProof {
+            proof: vec![0xBB],
+            instance: step_instance(&s2_old, &cp(30, 40, 2)),
+            label: "s2".into(),
+        };
+        let final_cp = verify_chain_internal(&AcceptAll, &anchor, &[s1, s2]).unwrap();
+        assert_eq!(final_cp.version, 2);
+    }
+
+    /// B3.1-T6: u64::MAX version increment returns VersionOverflow (not a
+    /// silent saturation that would accept a stuck version). The overflow is
+    /// reported at the step index, distinct from NonSequentialVersion.
+    #[test]
+    fn b3_1_t6_u64_max_version_overflow() {
+        let anchor = cp(1, 2, u64::MAX - 1);
+        // Old version = u64::MAX - 1, new version claims u64::MAX (saturating
+        // would pass). Use a SECOND step whose old version is u64::MAX so the
+        // expected increment overflows.
+        let s1 = SingleStepProof {
+            proof: vec![0xAA],
+            instance: step_instance(&anchor, &cp(10, 20, u64::MAX)),
+            label: "s1".into(),
+        };
+        let s2_old = cp(10, 20, u64::MAX);
+        let s2 = SingleStepProof {
+            proof: vec![0xBB],
+            instance: step_instance(&s2_old, &cp(30, 40, u64::MAX)),
+            label: "s2".into(),
+        };
+        assert_eq!(
+            verify_chain_internal(&AcceptAll, &anchor, &[s1, s2]).unwrap_err(),
+            ChainError::VersionOverflow { index: 1 }
+        );
+    }
+
+    /// B3.1-T7: when overflow occurs the whole chain is rejected -- there is
+    /// no partial checkpoint returned to the caller (verify_chain_internal
+    /// returns Err, and the running `current` is local and discarded).
+    #[test]
+    fn b3_1_t7_overflow_rejects_entire_chain_no_partial_checkpoint() {
+        // Single step whose old version is u64::MAX: even though its old
+        // checkpoint matches the anchor exactly, the required increment
+        // overflows and the entire verification must fail atomically.
+        let anchor = cp(1, 2, u64::MAX);
+        let s1 = SingleStepProof {
+            proof: vec![0xAA],
+            instance: step_instance(&anchor, &cp(10, 20, u64::MAX)),
+            label: "overflow".into(),
+        };
+        let result = verify_chain_internal(&AcceptAll, &anchor, &[s1]);
+        assert_eq!(
+            result.unwrap_err(),
+            ChainError::VersionOverflow { index: 0 }
         );
     }
 }
@@ -502,16 +632,19 @@ mod b3_real_chain_tests {
         let b1 = make_proof(&params, &pk, &wb[0], 4001, "B1");
         let b2 = make_proof(&params, &pk, &wb[1], 4002, "B2");
 
-        let verifier = Halo2StepVerifier::new(&params, pk.get_vk());
-        let cv = ChainVerifier::new(&verifier);
+        // All real-proof checks below go through the PUBLIC production entry
+        // point `verify_chain`, which internally builds Halo2StepVerifier.
+        let verify_pub = |anchor: &ChainAnchor, proofs: &[SingleStepProof]| {
+            verify_chain(&params, pk.get_vk(), anchor, proofs)
+        };
         let anchor_a = checkpoint_of(&a1.instance, true);
         let anchor_b = checkpoint_of(&b1.instance, true);
         let keygen_prove_ms = t0.elapsed().as_millis();
 
-        // B3-T1: two honest consecutive proofs -> accept.
-        let final_a = cv
-            .verify_chain(&anchor_a, &[a1.clone(), a2.clone()])
-            .expect("B3-T1 honest two-step chain must be accepted");
+        // B3-T1 / B3.1-T1: two honest consecutive proofs through the PUBLIC
+        // production entry point (real Halo2 verify_proof) -> accept.
+        let final_a = verify_pub(&anchor_a, &[a1.clone(), a2.clone()])
+            .expect("B3.1-T1 honest two-step chain must be accepted");
         assert_eq!(final_a, checkpoint_of(&a2.instance, false));
         println!(
             "B3-T1 final checkpoint: root={:?} cq={:?} version={}",
@@ -522,27 +655,26 @@ mod b3_real_chain_tests {
         let mut bad = anchor_a.clone();
         bad.global_root = F::from(0xDEADu64);
         assert_eq!(
-            cv.verify_chain(&bad, &[a1.clone()]).unwrap_err(),
+            verify_pub(&bad, &[a1.clone()]).unwrap_err(),
             ChainError::GenesisMismatch { field: "root" }
         );
         let mut bad = anchor_a.clone();
         bad.aggregate_commitment = F::from(0xBEEFu64);
         assert_eq!(
-            cv.verify_chain(&bad, &[a1.clone()]).unwrap_err(),
+            verify_pub(&bad, &[a1.clone()]).unwrap_err(),
             ChainError::GenesisMismatch { field: "c_q" }
         );
         let mut bad = anchor_a.clone();
         bad.version = anchor_a.version + 99;
         assert_eq!(
-            cv.verify_chain(&bad, &[a1.clone()]).unwrap_err(),
+            verify_pub(&bad, &[a1.clone()]).unwrap_err(),
             ChainError::GenesisMismatch { field: "version" }
         );
 
         // B3-T5: second step's old root != first step's new root (cross-chain).
         // B2 is a valid proof from chain B; its old checkpoint != A1.new.
         assert_eq!(
-            cv.verify_chain(&anchor_a, &[a1.clone(), b2.clone()])
-                .unwrap_err(),
+            verify_pub(&anchor_a, &[a1.clone(), b2.clone()]).unwrap_err(),
             ChainError::ContinuityMismatch {
                 index: 1,
                 field: "root"
@@ -551,24 +683,20 @@ mod b3_real_chain_tests {
 
         // B3-T8: two independent honest chains crossed -> rejected.
         assert_eq!(
-            cv.verify_chain(&anchor_a, &[a1.clone(), b1.clone()])
-                .unwrap_err(),
+            verify_pub(&anchor_a, &[a1.clone(), b1.clone()]).unwrap_err(),
             ChainError::ContinuityMismatch {
                 index: 1,
                 field: "root"
             }
         );
         // Sanity: chain B is internally valid on its own anchor.
-        assert!(cv
-            .verify_chain(&anchor_b, &[b1.clone(), b2.clone()])
-            .is_ok());
+        assert!(verify_pub(&anchor_b, &[b1.clone(), b2.clone()]).is_ok());
 
         // B3-T9: reversed order -> second step old != first step new.
         // Anchor set to A2.old (=A1.new) so step 1 passes; A1 then fails.
         let anchor_at_a2 = checkpoint_of(&a2.instance, true);
         assert_eq!(
-            cv.verify_chain(&anchor_at_a2, &[a2.clone(), a1.clone()])
-                .unwrap_err(),
+            verify_pub(&anchor_at_a2, &[a2.clone(), a1.clone()]).unwrap_err(),
             ChainError::ContinuityMismatch {
                 index: 1,
                 field: "root"
@@ -577,8 +705,7 @@ mod b3_real_chain_tests {
 
         // B3-T10: duplicate submission -> second copy's old != first new.
         assert_eq!(
-            cv.verify_chain(&anchor_a, &[a1.clone(), a1.clone()])
-                .unwrap_err(),
+            verify_pub(&anchor_a, &[a1.clone(), a1.clone()]).unwrap_err(),
             ChainError::ContinuityMismatch {
                 index: 1,
                 field: "root"
@@ -587,25 +714,26 @@ mod b3_real_chain_tests {
 
         // B3-T11: skip the middle proof (A1 -> A3) -> discontinuity.
         assert_eq!(
-            cv.verify_chain(&anchor_a, &[a1.clone(), a3.clone()])
-                .unwrap_err(),
+            verify_pub(&anchor_a, &[a1.clone(), a3.clone()]).unwrap_err(),
             ChainError::ContinuityMismatch {
                 index: 1,
                 field: "root"
             }
         );
 
-        // B3-T12: the Halo2 proof itself is invalid (one byte flipped).
+        // B3-T12 / B3.1-T2: the Halo2 proof itself is invalid (one byte
+        // flipped). The production entry point must still call verify_proof
+        // and reject -- proves real verification was not replaced by a mock.
         let mut forged = a1.clone();
         forged.proof[10] ^= 0x01;
         assert_eq!(
-            cv.verify_chain(&anchor_a, &[forged]).unwrap_err(),
+            verify_pub(&anchor_a, &[forged]).unwrap_err(),
             ChainError::InvalidProof { index: 0 }
         );
 
         // B3-T13: empty list is explicitly rejected.
         assert_eq!(
-            cv.verify_chain(&anchor_a, &[]).unwrap_err(),
+            verify_pub(&anchor_a, &[]).unwrap_err(),
             ChainError::EmptyProofList
         );
 

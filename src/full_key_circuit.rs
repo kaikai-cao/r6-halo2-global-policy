@@ -82,6 +82,14 @@ pub struct FullKeyWitness {
     pub inner_new_path_override: Option<Vec<(F, bool)>>,
     /// R6.2-B.1 test fixture only: NEW outer walk sibling override.
     pub outer_new_path_override: Option<Vec<(F, bool)>>,
+    /// R6.2-B.4 test fixture only: field-level overrides for the six aggregate
+    /// count cells `[c_e_old, c_d_old, c_r_old, c_e_new, c_d_new, c_r_new]`.
+    /// Honest witnesses leave this None (counts come from the u64 fields). It
+    /// lets a test inject `old = p-1, new = 0` to exercise modular wrap-around
+    /// and the new old-count range lookups. This does NOT bypass any gate:
+    /// every arithmetic/policy/Poseidon/range constraint still applies to the
+    /// overridden values. Production witness builders never set it.
+    pub agg_count_field_override: Option<[F; 6]>,
 }
 
 impl fmt::Debug for FullKeyWitness {
@@ -101,6 +109,10 @@ impl fmt::Debug for FullKeyWitness {
                 "outer_new_path_override_present",
                 &self.outer_new_path_override.is_some(),
             )
+            .field(
+                "agg_count_field_override_present",
+                &self.agg_count_field_override.is_some(),
+            )
             .finish()
     }
 }
@@ -115,6 +127,7 @@ impl FullKeyWitness {
             tag_bits_override: None,
             inner_new_path_override: None,
             outer_new_path_override: None,
+            agg_count_field_override: None,
         }
     }
 
@@ -143,6 +156,13 @@ impl FullKeyWitness {
     pub fn with_outer_new_path(mut self, path: Vec<(F, bool)>) -> Self {
         assert_eq!(path.len(), FULL_KEY_BITS);
         self.outer_new_path_override = Some(path);
+        self
+    }
+
+    /// R6.2-B.4 negative fixture: override the six aggregate count cells with
+    /// field values. Test-only; honest witnesses never call this.
+    pub fn with_agg_count_fields(mut self, fields: [F; 6]) -> Self {
+        self.agg_count_field_override = Some(fields);
         self
     }
 
@@ -679,7 +699,14 @@ impl Circuit<F> for FullKeyCircuit {
                 ],
             )
         });
-        for col in [budget, b_old, b_new, c_e_new, c_d_new, c_r_new] {
+        // R6.2-B.4 (C4): the old aggregate counts must be range-constrained
+        // symmetrically with the new counts. Without this, a malicious prover
+        // could feed an out-of-domain old count (e.g. p-1) into the arithmetic
+        // gate and exploit field modular wrap-around. b_old was already covered
+        // and is intentionally not repeated here.
+        for col in [
+            budget, b_old, b_new, c_e_new, c_d_new, c_r_new, c_e_old, c_d_old, c_r_old,
+        ] {
             meta.lookup(move |meta| {
                 let q = meta.query_selector(q_range);
                 let v = meta.query_advice(col, Rotation::cur()) * q;
@@ -784,11 +811,14 @@ impl Circuit<F> for FullKeyCircuit {
             },
         )?;
 
-        let w = match &self.witness {
+        let full_w = match &self.witness {
             Some(w) => w,
             None => return Ok(()),
         };
-        let w = &w.base;
+        // R6.2-B.4 test-only field override for the six aggregate count cells.
+        // `None` for every honest/production witness; see FullKeyWitness doc.
+        let count_override = full_w.agg_count_field_override;
+        let w = &full_w.base;
 
         let cells = layouter.assign_region(
             || "arithmetic",
@@ -804,6 +834,16 @@ impl Circuit<F> for FullKeyCircuit {
                 let af = |r: &mut halo2_proofs::circuit::Region<'_, F>, col, v: F| {
                     r.assign_advice(|| "w", col, 0, || Value::known(v))
                 };
+                // R6.2-B.4: an optional test-only field override supplies the
+                // six count cells verbatim (u64 inputs are F::from(u64)). The
+                // range lookups added in configure() still apply to these cells.
+                let cnt =
+                    |r: &mut halo2_proofs::circuit::Region<'_, F>, col, u: u64, slot: usize| {
+                        match count_override {
+                            Some(fields) => af(r, col, fields[slot]),
+                            None => av(r, col, u),
+                        }
+                    };
                 Ok((
                     af(&mut region, config.id, w.id)?,
                     af(&mut region, config.issuer, w.issuer)?,
@@ -812,13 +852,13 @@ impl Circuit<F> for FullKeyCircuit {
                     av(&mut region, config.action, w.action)?,
                     av(&mut region, config.budget, w.budget)?,
                     av(&mut region, config.epoch, w.epoch)?,
-                    av(&mut region, config.c_e_old, w.c_e_old)?,
-                    av(&mut region, config.c_d_old, w.c_d_old)?,
-                    av(&mut region, config.c_r_old, w.c_r_old)?,
+                    cnt(&mut region, config.c_e_old, w.c_e_old, 0)?,
+                    cnt(&mut region, config.c_d_old, w.c_d_old, 1)?,
+                    cnt(&mut region, config.c_r_old, w.c_r_old, 2)?,
                     av(&mut region, config.b_old, w.b_old)?,
-                    av(&mut region, config.c_e_new, w.c_e_new)?,
-                    av(&mut region, config.c_d_new, w.c_d_new)?,
-                    av(&mut region, config.c_r_new, w.c_r_new)?,
+                    cnt(&mut region, config.c_e_new, w.c_e_new, 3)?,
+                    cnt(&mut region, config.c_d_new, w.c_d_new, 4)?,
+                    cnt(&mut region, config.c_r_new, w.c_r_new, 5)?,
                     av(&mut region, config.b_new, w.b_new)?,
                     av(&mut region, config.version_old, w.version_old)?,
                     av(&mut region, config.version_new, w.version_new)?,
@@ -1448,6 +1488,198 @@ mod tests {
     fn b2_t4_equality_budget_is_two_times_256() {
         assert_eq!(FULL_KEY_BITS, 256);
         assert_eq!(SIBLING_EQUALITY_COUNT, 512);
+    }
+
+    // ---- R6.2-B.4: old aggregate count range lookups ---------------------
+
+    /// Rebuild the 7-item public instance when the six aggregate count cells
+    /// are replaced by explicit field values. C_Q = Poseidon(D_AGG,ce,cd,cr,b,rq),
+    /// so both commitments (and hence both agent leaves / global roots) change.
+    /// Event digest, versions, SMT paths and b_old/b_new are untouched.
+    fn instance_with_count_fields(w: &FullKeyWitness, f: [F; 6]) -> Vec<F> {
+        use crate::field::{d_aggregate, poseidon};
+        let b = &w.base;
+        let cq_old = poseidon::<6>([d_aggregate(), f[0], f[1], f[2], F::from(b.b_old), b.r_q_old]);
+        let cq_new = poseidon::<6>([d_aggregate(), f[3], f[4], f[5], F::from(b.b_new), b.r_q_new]);
+        let inner_old = SparseMerkleTree::new_full().fold_path(b.old_leaf_value(), &b.inner_path);
+        let inner_new =
+            SparseMerkleTree::new_full().fold_path(b.new_record_commitment(), &b.inner_path);
+        let agent_old = crate::smt::agent_leaf(inner_old, cq_old);
+        let agent_new = crate::smt::agent_leaf(inner_new, cq_new);
+        let root_old = SparseMerkleTree::new_full().fold_path(agent_old, &b.outer_path);
+        let root_new = SparseMerkleTree::new_full().fold_path(agent_new, &b.outer_path);
+        vec![
+            root_old,
+            root_new,
+            b.event_digest(),
+            F::from(b.version_old),
+            F::from(b.version_new),
+            cq_old,
+            cq_new,
+        ]
+    }
+
+    fn has_lookup_failure(failures: &[VerifyFailure]) -> bool {
+        failures
+            .iter()
+            .any(|f| matches!(f, VerifyFailure::Lookup { .. }))
+    }
+
+    fn has_constraint_failure(failures: &[VerifyFailure]) -> bool {
+        failures
+            .iter()
+            .any(|f| matches!(f, VerifyFailure::ConstraintNotSatisfied { .. }))
+    }
+
+    /// Build a REGISTER DELETE witness (action=2, k=0,a=1) so the c_d delta is
+    /// +1: useful for the c_d_old modular-wrap-around negative case.
+    fn register_delete_witness(tag: u64, first_id: u64, event_id: u64) -> FullKeyWitness {
+        let mut o0 = Oracle::new();
+        let e1 = reg_event(first_id, 10, tag, crate::model::ACTION_DELETE, 5, 0);
+        o0.register(&e1, e1.digest()).unwrap();
+        fix_blinding(&mut o0, F::from(tag), 111);
+        let epoch = o0.agent(&F::from(tag)).unwrap().version;
+        let e2 = reg_event(event_id, 11, tag, crate::model::ACTION_DELETE, 5, epoch);
+        let before = o0.clone();
+        crate::f12::apply_event(&mut o0, &e2);
+        fix_blinding(&mut o0, F::from(tag), 222);
+        crate::f12::build_full_key_witness_for_step(&before, &o0, &e2)
+    }
+
+    // B4-T1: old counts at domain boundaries 0 and 100 are accepted.
+    #[test]
+    fn b4_t1_old_count_boundaries_zero_and_hundred_pass() {
+        // Use an honest witness and verify its old counts (0 for c_d/c_r on a
+        // REGISTER EXPORT) are in-domain; then a field-override with c_e_old=0
+        // still passes. The 100 boundary is exercised via c_e_old=100 with a
+        // consistent new value (c_e_new=100, delta_e=0 for REGISTER DELETE).
+        let w = register_witness(7, 1, 2);
+        assert!(mock_ok(&w), "honest witness must pass");
+        // REGISTER EXPORT here: ceo=1,cen=2. Override ceo=0, cen=1 to keep
+        // cen-ceo=1; c_d/c_r unchanged. New commitment/root rebuilt.
+        let zero = F::ZERO;
+        let f0 = [
+            zero,
+            F::from(w.base.c_d_old),
+            F::from(w.base.c_r_old),
+            F::ONE,
+            F::from(w.base.c_d_new),
+            F::from(w.base.c_r_new),
+        ];
+        let w0 = w.clone().with_agg_count_fields(f0);
+        let inst0 = instance_with_count_fields(&w, f0);
+        assert!(mock_failures(&w0, inst0).is_empty(), "c_e_old=0 must pass");
+
+        // REVOKE EXPORT: delta_e=-1, so ceo=100, cen=99 keeps the arithmetic
+        // gate satisfied; both in-domain. c_d stays 0 so policy cen*cdn=0.
+        let wr = revoke_witness();
+        let f100 = [
+            F::from(100u64),
+            F::from(wr.base.c_d_old),
+            F::from(wr.base.c_r_old),
+            F::from(99u64),
+            F::from(wr.base.c_d_new),
+            F::from(wr.base.c_r_new),
+        ];
+        let w100 = wr.clone().with_agg_count_fields(f100);
+        let inst100 = instance_with_count_fields(&wr, f100);
+        assert!(
+            mock_failures(&w100, inst100).is_empty(),
+            "c_e_old=100 must pass"
+        );
+    }
+
+    /// Assert an out-of-domain old-count witness fails *only* through the range
+    /// lookup: no arithmetic/policy/Poseidon (ConstraintNotSatisfied) failure,
+    /// and at least one Lookup failure. This makes the negative attributable to
+    /// the new old-count lookup rather than to another gate.
+    fn lookup_indices(failures: &[VerifyFailure]) -> Vec<usize> {
+        failures
+            .iter()
+            .filter_map(|f| match f {
+                VerifyFailure::Lookup { lookup_index, .. } => Some(*lookup_index),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn assert_old_count_lookup_only(w: &FullKeyWitness, f: [F; 6], label: &str, expect_idx: usize) {
+        let bad = w.clone().with_agg_count_fields(f);
+        let inst = instance_with_count_fields(w, f);
+        let failures = mock_failures(&bad, inst);
+        let indices = lookup_indices(&failures);
+        assert!(
+            has_lookup_failure(&failures),
+            "{label}: out-of-domain old count must trigger range lookup; got {failures:?}"
+        );
+        assert!(
+            !has_constraint_failure(&failures),
+            "{label}: other gates must stay satisfied so the failure is attributable to lookup; got {failures:?}"
+        );
+        // Range lookups are registered in configure() in array order:
+        // 0=budget 1=b_old 2=b_new 3=c_e_new 4=c_d_new 5=c_r_new
+        // 6=c_e_old 7=c_d_old 8=c_r_old. The failing lookup must be the one for
+        // the overridden old count, not a new-count or budget lookup.
+        assert!(
+            indices.contains(&expect_idx),
+            "{label}: expected failing lookup index {expect_idx}, got {indices:?}"
+        );
+    }
+
+    // B4-T2: c_e_old = p-1 (modular -1), REGISTER EXPORT delta_e=+1 -> cen=0.
+    #[test]
+    fn b4_t2_ce_old_out_of_domain_rejected_by_lookup() {
+        let w = register_witness(7, 1, 2);
+        let m = -F::ONE; // p-1
+        let f = [
+            m,
+            F::from(w.base.c_d_old),
+            F::from(w.base.c_r_old),
+            F::ZERO,
+            F::from(w.base.c_d_new),
+            F::from(w.base.c_r_new),
+        ];
+        assert_old_count_lookup_only(&w, f, "c_e_old=p-1", 6);
+    }
+
+    // B4-T3: c_d_old = p-1, REGISTER DELETE delta_d=+1 -> cdn=0.
+    #[test]
+    fn b4_t3_cd_old_out_of_domain_rejected_by_lookup() {
+        let w = register_delete_witness(7, 1, 2);
+        let m = -F::ONE;
+        let f = [
+            F::from(w.base.c_e_old),
+            m,
+            F::from(w.base.c_r_old),
+            F::from(w.base.c_e_new),
+            F::ZERO,
+            F::from(w.base.c_r_new),
+        ];
+        assert_old_count_lookup_only(&w, f, "c_d_old=p-1", 7);
+    }
+
+    // B4-T4: c_r_old = p-1, REVOKE delta_r=+1 -> crn=0.
+    #[test]
+    fn b4_t4_cr_old_out_of_domain_rejected_by_lookup() {
+        let w = revoke_witness();
+        let m = -F::ONE;
+        let f = [
+            F::from(w.base.c_e_old),
+            F::from(w.base.c_d_old),
+            m,
+            F::from(w.base.c_e_new),
+            F::from(w.base.c_d_new),
+            F::ZERO,
+        ];
+        assert_old_count_lookup_only(&w, f, "c_r_old=p-1", 8);
+    }
+
+    // B4-T5: honest REGISTER/REVOKE still pass (no regression).
+    #[test]
+    fn b4_t5_honest_transitions_no_regression() {
+        assert!(mock_ok(&register_witness(7, 1, 2)));
+        assert!(mock_ok(&register_delete_witness(7, 1, 2)));
+        assert!(mock_ok(&revoke_witness()));
     }
 }
 

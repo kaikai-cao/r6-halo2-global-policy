@@ -995,7 +995,10 @@ impl Circuit<F> for FullKeyCircuit {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{reg_event, revoke_event, EventKind, Oracle, RegistryEvent, ACTION_EXPORT};
+    use crate::model::{
+        reg_event, revoke_event, AgentState, Aggregate, EventKind, Oracle, RegistryEvent,
+        ACTION_EXPORT,
+    };
     use crate::smt::full_key;
     use halo2_proofs::dev::MockProver;
 
@@ -1124,6 +1127,153 @@ mod tests {
         assert!(mock_ok(&w));
     }
 
+    // ---- R6.1-B.1: two colliding Agents coexisting in ONE Oracle --------
+    //
+    // S_empty = literal empty Oracle. Genesis (R6.1-B host-side assumption)
+    // initializes both empty Agent leaves in S0. S1 = REGISTER(tag=1,id=1),
+    // S2 = REGISTER(tag=17,id=17). Both registrations are real FullKeyCircuit
+    // transitions over the same Oracle and the same full-key outer tree.
+
+    pub(super) fn coexist_setup() -> (
+        Oracle,
+        Oracle,
+        Oracle,
+        Oracle,
+        FullKeyWitness,
+        FullKeyWitness,
+    ) {
+        let s_empty = Oracle::new();
+        let mut s0 = s_empty.clone();
+        for tag in [1u64, 17u64] {
+            let t = F::from(tag);
+            s0.agents.insert(
+                crate::field::field_to_hex(&t),
+                AgentState {
+                    tag: t,
+                    records: Vec::new(),
+                    aggregate: Aggregate::default(),
+                    version: 0,
+                    aggregate_blinding: F::ZERO,
+                },
+            );
+        }
+
+        let e1 = reg_event(1, 10, 1, ACTION_EXPORT, 5, 0);
+        let mut s1 = s0.clone();
+        crate::f12::apply_event(&mut s1, &e1);
+        fix_blinding(&mut s1, F::from(1u64), 111);
+        let w1 = crate::f12::build_full_key_witness_for_step(&s0, &s1, &e1);
+
+        let e2 = reg_event(17, 11, 17, ACTION_EXPORT, 5, 0);
+        let mut s2 = s1.clone();
+        crate::f12::apply_event(&mut s2, &e2);
+        fix_blinding(&mut s2, F::from(17u64), 222);
+        let w2 = crate::f12::build_full_key_witness_for_step(&s1, &s2, &e2);
+        (s_empty, s0, s1, s2, w1, w2)
+    }
+
+    #[test]
+    fn b1_t1_two_colliding_agents_coexist_in_one_oracle() {
+        let (s_empty, s0, s1, s2, _, _) = coexist_setup();
+        assert!(s_empty.agents.is_empty(), "literal S0 must start empty");
+        assert_eq!(s0.agents.len(), 2, "Genesis initializes both empty leaves");
+        assert!(s0.agent(&F::from(1u64)).unwrap().records.is_empty());
+        assert!(s0.agent(&F::from(17u64)).unwrap().records.is_empty());
+        assert_eq!(s1.agent(&F::from(1u64)).unwrap().records.len(), 1);
+        assert!(s1.agent(&F::from(17u64)).unwrap().records.is_empty());
+        assert_eq!(s2.agent(&F::from(1u64)).unwrap().records.len(), 1);
+        assert_eq!(s2.agent(&F::from(17u64)).unwrap().records.len(), 1);
+        // Deliberately colliding low 4 bits, distinct canonical full keys.
+        let k1 = full_key(&F::from(1u64));
+        let k17 = full_key(&F::from(17u64));
+        assert_eq!(k1[0] & 0x0f, k17[0] & 0x0f);
+        assert_ne!(k1, k17);
+    }
+
+    #[test]
+    fn b1_t2_first_transition_matches_genesis_and_passes_mockprover() {
+        let (s_empty, s0, _, _, w1, _) = coexist_setup();
+        assert!(s_empty.agents.is_empty());
+        assert_eq!(
+            w1.base.full_global_root_old(),
+            crate::state::rebuild(&s0).full_global_root
+        );
+        assert!(mock_ok(&w1));
+    }
+
+    #[test]
+    fn b1_t3_second_transition_passes_mockprover() {
+        let (_, _, _, _, _, w2) = coexist_setup();
+        assert!(mock_ok(&w2));
+    }
+
+    #[test]
+    fn b1_t4_second_old_root_links_first_new_root() {
+        let (_, _, s1, s2, w1, w2) = coexist_setup();
+        assert_eq!(
+            w1.base.full_global_root_new(),
+            w2.base.full_global_root_old()
+        );
+        assert_eq!(
+            w1.base.full_global_root_new(),
+            crate::state::rebuild(&s1).full_global_root
+        );
+        assert_eq!(
+            w2.base.full_global_root_new(),
+            crate::state::rebuild(&s2).full_global_root
+        );
+        assert_ne!(
+            w2.base.full_global_root_old(),
+            w2.base.full_global_root_new()
+        );
+        println!(
+            "S0_full_root={}\nS1_full_root={}\nS2_full_root={}",
+            crate::field::field_to_hex(&w1.base.full_global_root_old()),
+            crate::field::field_to_hex(&w1.base.full_global_root_new()),
+            crate::field::field_to_hex(&w2.base.full_global_root_new()),
+        );
+    }
+
+    #[test]
+    fn b1_t5_both_full_key_leaves_fold_to_the_same_global_root() {
+        let (_, _, _, s2, _, _) = coexist_setup();
+        let outer = crate::f12::full_outer_tree_of(&s2);
+        assert_eq!(
+            outer.leaf_count(),
+            2,
+            "both Agents must occupy the outer tree"
+        );
+        let t1 = F::from(1u64);
+        let t17 = F::from(17u64);
+        let l1 = outer.get_full(&t1).expect("tag 1 leaf must exist");
+        let l17 = outer.get_full(&t17).expect("tag 17 leaf must exist");
+        assert_ne!(l1, l17, "colliding low-4-bit tags must not share a leaf");
+        for (tag, leaf) in [(t1, l1), (t17, l17)] {
+            let path = outer.path_full(&tag);
+            assert_eq!(path.len(), FULL_KEY_BITS);
+            assert_eq!(outer.fold_path(leaf, &path), outer.root());
+        }
+        for (tag, id) in [(t1, F::from(1u64)), (t17, F::from(17u64))] {
+            let inner = crate::f12::full_inner_tree_of(s2.agent(&tag).unwrap());
+            let leaf = inner.get_full(&id).expect("grant leaf must exist");
+            let path = inner.path_full(&id);
+            assert_eq!(path.len(), FULL_KEY_BITS);
+            assert_eq!(inner.fold_path(leaf, &path), inner.root());
+        }
+    }
+
+    #[test]
+    fn b1_t7_wrong_agent_path_is_rejected() {
+        let (_, _, s1, _, _, w2) = coexist_setup();
+        // Replace the tag=17 outer path with the path of tag=1 from S1.
+        // Direction bits still come from the in-circuit tag=17 decomposition,
+        // so the full-key binding must reject this witness.
+        let wrong_path = crate::f12::full_outer_tree_of(&s1).path_full(&F::from(1u64));
+        let mut bad = w2.clone();
+        bad.base.outer_path = wrong_path;
+        assert!(!mock_ok(&bad), "wrong-agent path must be rejected");
+    }
+
     #[test]
     fn b_t8_non_canonical_p_bit_string_is_rejected() {
         let mut w = register_witness(7, 1, 2);
@@ -1139,5 +1289,74 @@ mod tests {
         w.base.id = F::ZERO;
         w.id_bits_override = Some(p_bits);
         assert!(!mock_ok(&w), "non-canonical p encoding must be rejected");
+    }
+}
+
+#[cfg(test)]
+mod b1_real_proof_tests {
+    use super::*;
+    use halo2_proofs::{
+        plonk::{create_proof, keygen_pk, keygen_vk, verify_proof, SingleVerifier},
+        poly::commitment::Params,
+        transcript::{Blake2bRead, Blake2bWrite},
+    };
+    use pasta_curves::vesta;
+    use rand::{rngs::StdRng, SeedableRng};
+    use std::time::Instant;
+
+    const K: u32 = 17;
+
+    /// B1-T6: real create/verify for the SECOND transition (S1 -> S2).
+    /// Ignored by default because K=17 real proving is expensive in debug mode.
+    /// Run explicitly with:
+    ///   cargo test --release -- --ignored b1_t6_second_transition_real_proof_roundtrip
+    #[test]
+    #[ignore = "expensive K=17 real proof; run explicitly in release mode"]
+    fn b1_t6_second_transition_real_proof_roundtrip() {
+        let (_, _, _, _, _, w2) = super::tests::coexist_setup();
+
+        let t0 = Instant::now();
+        let params = Params::<vesta::Affine>::new(K);
+        let shape = FullKeyCircuit { witness: None };
+        let vk = keygen_vk(&params, &shape).expect("keygen_vk");
+        let pk = keygen_pk(&params, vk, &shape).expect("keygen_pk");
+        let keygen_ms = t0.elapsed().as_millis();
+
+        let instance = w2.instance();
+        let inst_refs: Vec<&[F]> = vec![&instance];
+        let all: Vec<&[&[F]]> = vec![&inst_refs];
+        let circuit = FullKeyCircuit { witness: Some(w2) };
+
+        let t1 = Instant::now();
+        let mut transcript = Blake2bWrite::<_, vesta::Affine, _>::init(vec![]);
+        create_proof(
+            &params,
+            &pk,
+            &[circuit],
+            &all,
+            StdRng::seed_from_u64(20261128),
+            &mut transcript,
+        )
+        .expect("create_proof");
+        let proof = transcript.finalize();
+        let prove_ms = t1.elapsed().as_millis();
+        assert!(!proof.is_empty(), "proof must not be empty");
+
+        let t2 = Instant::now();
+        let strategy = SingleVerifier::new(&params);
+        let mut reader = Blake2bRead::init(&proof[..]);
+        verify_proof(&params, pk.get_vk(), strategy, &all, &mut reader).expect("verify_proof");
+        let verify_ms = t2.elapsed().as_millis();
+
+        let csv = format!(
+            "scenario,path_depth,k,keygen_ms,prove_ms,verify_ms,proof_bytes\n\
+             B1_T6_second_transition,{FULL_KEY_BITS},{K},{keygen_ms},{prove_ms},{verify_ms},{}\n",
+            proof.len()
+        );
+        std::fs::write("results/B1_T6_real_proof.csv", csv).expect("write cost csv");
+        println!(
+            "B1-T6: keygen={keygen_ms}ms prove={prove_ms}ms verify={verify_ms}ms proof={} bytes",
+            proof.len()
+        );
     }
 }

@@ -178,6 +178,10 @@ fn find_full_commitments(rebuilt: &StateCommitments, tag: F) -> (F, F) {
 /// The legacy `build_witness_for_step()` above is untouched. This builder uses
 /// `new_full()` / `path_full()` on both layers and asserts the resulting roots
 /// against `StateCommitments.full_inner_roots` / `full_global_root`.
+///
+/// R6.1-B boundary retained: Genesis (creating an Agent leaf) is a host-side
+/// initialization assumption, not a circuit-proven transition. The builder
+/// therefore requires the target Agent to be present in `before`.
 pub fn build_full_key_witness_for_step(
     before: &Oracle,
     after: &Oracle,

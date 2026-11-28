@@ -1,0 +1,2 @@
+scenario,path_depth,k,keygen_ms,prove_ms,verify_ms,proof_bytes
+B2_T5_sibling_equality,256,17,344868,144402,1513,10272

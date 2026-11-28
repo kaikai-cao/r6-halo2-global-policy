@@ -13,6 +13,12 @@
 //!     every path direction bit is copied from those in-circuit bits;
 //!   - the decomposition additionally enforces x < p via a borrow chain, so a
 //!     non-canonical bit string congruent to a field element is rejected.
+//!
+//! R6.2-B.1: the old and new Merkle paths are no longer allowed to use
+//! independent sibling advice cells. One equality per level is enforced on the
+//! inner path and one on the outer path (2 * FULL_KEY_BITS = 512 copy
+//! constraints). Host-side overrides exist only to construct forked-sibling
+//! negative fixtures; honest witnesses leave them unset.
 
 use std::fmt;
 
@@ -35,6 +41,9 @@ use crate::field::{d_aggregate, d_event, d_node, d_record};
 use crate::full_circuit::FullWitness;
 use crate::model::{BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED};
 use crate::smt::{agent_leaf_tag, FULL_KEY_BITS};
+
+/// R6.2-B.1: one sibling equality per level, for old/new inner and outer paths.
+pub const SIBLING_EQUALITY_COUNT: usize = 2 * FULL_KEY_BITS;
 
 /// Pallas Base modulus p, little-endian canonical bytes.
 const PALLAS_P_LE: [u8; 32] = [
@@ -67,6 +76,12 @@ pub struct FullKeyWitness {
     pub base: FullWitness,
     pub id_bits_override: Option<Vec<bool>>,
     pub tag_bits_override: Option<Vec<bool>>,
+    /// R6.2-B.1 test fixture only: when set, the NEW inner walk uses these
+    /// siblings while the OLD inner walk keeps `base.inner_path`. Honest
+    /// witnesses leave this as None.
+    pub inner_new_path_override: Option<Vec<(F, bool)>>,
+    /// R6.2-B.1 test fixture only: NEW outer walk sibling override.
+    pub outer_new_path_override: Option<Vec<(F, bool)>>,
 }
 
 impl fmt::Debug for FullKeyWitness {
@@ -77,6 +92,14 @@ impl fmt::Debug for FullKeyWitness {
             .field(
                 "tag_bits_override_present",
                 &self.tag_bits_override.is_some(),
+            )
+            .field(
+                "inner_new_path_override_present",
+                &self.inner_new_path_override.is_some(),
+            )
+            .field(
+                "outer_new_path_override_present",
+                &self.outer_new_path_override.is_some(),
             )
             .finish()
     }
@@ -90,6 +113,8 @@ impl FullKeyWitness {
             base,
             id_bits_override: None,
             tag_bits_override: None,
+            inner_new_path_override: None,
+            outer_new_path_override: None,
         }
     }
 
@@ -102,6 +127,22 @@ impl FullKeyWitness {
     pub fn with_tag_bits(mut self, bits: Vec<bool>) -> Self {
         assert_eq!(bits.len(), FULL_KEY_BITS);
         self.tag_bits_override = Some(bits);
+        self
+    }
+
+    /// R6.2-B.1 negative fixture: force the NEW inner walk to use a different
+    /// sibling vector. Not used by honest witnesses.
+    pub fn with_inner_new_path(mut self, path: Vec<(F, bool)>) -> Self {
+        assert_eq!(path.len(), FULL_KEY_BITS);
+        self.inner_new_path_override = Some(path);
+        self
+    }
+
+    /// R6.2-B.1 negative fixture: force the NEW outer walk to use a different
+    /// sibling vector. Not used by honest witnesses.
+    pub fn with_outer_new_path(mut self, path: Vec<(F, bool)>) -> Self {
+        assert_eq!(path.len(), FULL_KEY_BITS);
+        self.outer_new_path_override = Some(path);
         self
     }
 
@@ -243,17 +284,29 @@ impl FullKeyConfig {
         path: &[(F, bool)],
         index_bits: &[AssignedCell<F, F>],
         name: &str,
-    ) -> Result<AssignedCell<F, F>, Error> {
+        sibling_peers: Option<&[AssignedCell<F, F>]>,
+    ) -> Result<(AssignedCell<F, F>, Vec<AssignedCell<F, F>>), Error> {
         assert_eq!(path.len(), FULL_KEY_BITS);
         assert_eq!(index_bits.len(), FULL_KEY_BITS);
+        if let Some(peers) = sibling_peers {
+            assert_eq!(peers.len(), FULL_KEY_BITS);
+        }
         let mut current = leaf;
+        let mut siblings = Vec::with_capacity(FULL_KEY_BITS);
         for (i, (sib, _host_bit)) in path.iter().enumerate() {
-            let (left, right) = layouter.assign_region(
+            let (left, right, s) = layouter.assign_region(
                 || format!("{name}_sel_{i}"),
                 |mut region| {
                     let c = current.copy_advice(|| "cur", &mut region, self.sel_cur, 0)?;
                     let s =
                         region.assign_advice(|| "sib", self.sel_sib, 0, || Value::known(*sib))?;
+                    // R6.2-B.1: bind this level's sibling to the corresponding
+                    // sibling of the paired (old/new) walk. Without this
+                    // equality the two walks may use different tree nodes and
+                    // the "one leaf changed" locality of an update is lost.
+                    if let Some(peers) = sibling_peers {
+                        region.constrain_equal(s.cell(), peers[i].cell())?;
+                    }
                     // Direction bit is copied from the in-circuit canonical key bits.
                     let b =
                         index_bits[i].copy_advice(|| "key_bit", &mut region, self.sel_bit, 0)?;
@@ -274,7 +327,7 @@ impl FullKeyConfig {
                     let l = region.assign_advice(|| "left", self.sel_left, 0, || lv)?;
                     let r = region.assign_advice(|| "right", self.sel_right, 0, || rv)?;
                     self.q_select.enable(&mut region, 0)?;
-                    Ok((l, r))
+                    Ok((l, r, s))
                 },
             )?;
             let wn = layouter.assign_region(
@@ -293,8 +346,9 @@ impl FullKeyConfig {
                 },
             )?;
             current = self.hash::<3, L>(layouter, wn, &format!("{name}_node_{i}"))?;
+            siblings.push(s);
         }
-        Ok(current)
+        Ok((current, siblings))
     }
 
     /// Decompose a field element into 256 canonical little-endian bits.
@@ -504,6 +558,9 @@ impl Circuit<F> for FullKeyCircuit {
             record_epoch_new,
             epoch,
             sel_cur,
+            // R6.2-B.1: required so old/new sibling cells can be tied by
+            // `constrain_equal` at every level of both Merkle paths.
+            sel_sib,
             sel_bit,
             sel_left,
             sel_right,
@@ -923,19 +980,28 @@ impl Circuit<F> for FullKeyCircuit {
         )?;
         let c_q_new = config.hash::<6, _>(&mut layouter, cq_new.try_into().unwrap(), "cq_new")?;
 
-        let inner_old = config.walk(
+        let (inner_old, inner_old_sibs) = config.walk(
             &mut layouter,
             old_leaf_cell,
             &w.inner_path,
             &id_bits,
             "inner_old_full",
+            None,
         )?;
-        let inner_new = config.walk(
+        // R6.2-B.1: honest witnesses reuse the same 256 siblings; the override
+        // exists solely so a forked sibling can be exercised as a negative
+        // fixture instead of remaining a paper-only attack sketch.
+        let inner_new_path = witness
+            .inner_new_path_override
+            .as_deref()
+            .unwrap_or(&w.inner_path);
+        let (inner_new, _inner_new_sibs) = config.walk(
             &mut layouter,
             new_leaf,
-            &w.inner_path,
+            inner_new_path,
             &id_bits,
             "inner_new_full",
+            Some(&inner_old_sibs),
         )?;
 
         let agent_old = config.words(
@@ -961,19 +1027,25 @@ impl Circuit<F> for FullKeyCircuit {
         let agent_new_leaf =
             config.hash::<3, _>(&mut layouter, agent_new.try_into().unwrap(), "agent_new")?;
 
-        let global_old = config.walk(
+        let (global_old, outer_old_sibs) = config.walk(
             &mut layouter,
             agent_old_leaf,
             &w.outer_path,
             &tag_bits,
             "outer_old_full",
+            None,
         )?;
-        let global_new = config.walk(
+        let outer_new_path = witness
+            .outer_new_path_override
+            .as_deref()
+            .unwrap_or(&w.outer_path);
+        let (global_new, _outer_new_sibs) = config.walk(
             &mut layouter,
             agent_new_leaf,
-            &w.outer_path,
+            outer_new_path,
             &tag_bits,
             "outer_new_full",
+            Some(&outer_old_sibs),
         )?;
 
         for (cell, row) in [
@@ -999,8 +1071,8 @@ mod tests {
         reg_event, revoke_event, AgentState, Aggregate, EventKind, Oracle, RegistryEvent,
         ACTION_EXPORT,
     };
-    use crate::smt::full_key;
-    use halo2_proofs::dev::MockProver;
+    use crate::smt::{full_key, SparseMerkleTree};
+    use halo2_proofs::dev::{MockProver, VerifyFailure};
 
     const K: u32 = 17;
 
@@ -1009,7 +1081,7 @@ mod tests {
         o.agents.get_mut(&key).unwrap().aggregate_blinding = F::from(value);
     }
 
-    fn register_witness(tag: u64, first_id: u64, event_id: u64) -> FullKeyWitness {
+    pub(super) fn register_witness(tag: u64, first_id: u64, event_id: u64) -> FullKeyWitness {
         let mut o0 = Oracle::new();
         let e1 = reg_event(first_id, 10, tag, ACTION_EXPORT, 5, 0);
         o0.register(&e1, e1.digest()).unwrap();
@@ -1022,7 +1094,7 @@ mod tests {
         crate::f12::build_full_key_witness_for_step(&before, &o0, &e2)
     }
 
-    fn revoke_witness() -> FullKeyWitness {
+    pub(super) fn revoke_witness() -> FullKeyWitness {
         let mut o0 = Oracle::new();
         let e1 = reg_event(1, 10, 7, ACTION_EXPORT, 10, 0);
         o0.register(&e1, e1.digest()).unwrap();
@@ -1045,6 +1117,49 @@ mod tests {
         .expect("MockProver::run")
         .verify()
         .is_ok()
+    }
+
+    // ---- R6.2-B.1 fixtures: real forked-sibling witnesses -----------------
+    //
+    // The instance is rebuilt from the forked NEW path so that the only
+    // remaining unsatisfied item is the sibling equality (permutation) itself,
+    // not a stale public root. This makes the negative case attributable to
+    // the new constraint rather than to an unrelated root mismatch.
+
+    fn mock_failures(w: &FullKeyWitness, instance: Vec<F>) -> Vec<VerifyFailure> {
+        MockProver::run(
+            K,
+            &FullKeyCircuit {
+                witness: Some(w.clone()),
+            },
+            vec![instance],
+        )
+        .expect("MockProver::run")
+        .verify()
+        .err()
+        .unwrap_or_default()
+    }
+
+    fn instance_with_forked_inner(w: &FullKeyWitness, forked: &[(F, bool)]) -> Vec<F> {
+        let mut inst = w.instance();
+        let inner_new =
+            SparseMerkleTree::new_full().fold_path(w.base.new_record_commitment(), forked);
+        let agent_new = crate::smt::agent_leaf(inner_new, w.base.c_q_new());
+        inst[1] = SparseMerkleTree::new_full().fold_path(agent_new, &w.base.outer_path);
+        inst
+    }
+
+    fn instance_with_forked_outer(w: &FullKeyWitness, forked: &[(F, bool)]) -> Vec<F> {
+        let mut inst = w.instance();
+        let agent_new = crate::smt::agent_leaf(w.base.full_inner_root_new(), w.base.c_q_new());
+        inst[1] = SparseMerkleTree::new_full().fold_path(agent_new, forked);
+        inst
+    }
+
+    fn has_permutation_failure(failures: &[VerifyFailure]) -> bool {
+        failures
+            .iter()
+            .any(|f| matches!(f, VerifyFailure::Permutation { .. }))
     }
 
     #[test]
@@ -1290,6 +1405,50 @@ mod tests {
         w.id_bits_override = Some(p_bits);
         assert!(!mock_ok(&w), "non-canonical p encoding must be rejected");
     }
+
+    // ---- R6.2-B.1: one equality per level, on both paths ------------------
+
+    #[test]
+    fn b2_t1_inner_sibling_fork_is_rejected_by_equality() {
+        let honest = register_witness(7, 1, 2);
+        let mut forked = honest.base.inner_path.clone();
+        let level = 0usize;
+        forked[level].0 = forked[level].0 + F::ONE;
+        let bad = honest.clone().with_inner_new_path(forked.clone());
+        let inst = instance_with_forked_inner(&honest, &forked);
+        let failures = mock_failures(&bad, inst);
+        assert!(
+            has_permutation_failure(&failures),
+            "inner sibling fork at level {level} must break equality; got {failures:?}"
+        );
+    }
+
+    #[test]
+    fn b2_t2_outer_sibling_fork_is_rejected_by_equality() {
+        let honest = revoke_witness();
+        let mut forked = honest.base.outer_path.clone();
+        let level = FULL_KEY_BITS - 1;
+        forked[level].0 = forked[level].0 + F::ONE;
+        let bad = honest.clone().with_outer_new_path(forked.clone());
+        let inst = instance_with_forked_outer(&honest, &forked);
+        let failures = mock_failures(&bad, inst);
+        assert!(
+            has_permutation_failure(&failures),
+            "outer sibling fork at level {level} must break equality; got {failures:?}"
+        );
+    }
+
+    #[test]
+    fn b2_t3_honest_register_and_revoke_still_pass() {
+        assert!(mock_ok(&register_witness(7, 1, 2)));
+        assert!(mock_ok(&revoke_witness()));
+    }
+
+    #[test]
+    fn b2_t4_equality_budget_is_two_times_256() {
+        assert_eq!(FULL_KEY_BITS, 256);
+        assert_eq!(SIBLING_EQUALITY_COUNT, 512);
+    }
 }
 
 #[cfg(test)]
@@ -1356,6 +1515,75 @@ mod b1_real_proof_tests {
         std::fs::write("results/B1_T6_real_proof.csv", csv).expect("write cost csv");
         println!(
             "B1-T6: keygen={keygen_ms}ms prove={prove_ms}ms verify={verify_ms}ms proof={} bytes",
+            proof.len()
+        );
+    }
+}
+
+#[cfg(test)]
+mod b2_real_proof_tests {
+    use super::*;
+    use halo2_proofs::{
+        plonk::{create_proof, keygen_pk, keygen_vk, verify_proof, SingleVerifier},
+        poly::commitment::Params,
+        transcript::{Blake2bRead, Blake2bWrite},
+    };
+    use pasta_curves::vesta;
+    use rand::{rngs::StdRng, SeedableRng};
+    use std::time::Instant;
+
+    const K: u32 = 17;
+
+    /// R6.2-B.1 acceptance: one real create/verify round-trip with all 512
+    /// sibling equalities active. Ignored by default because K=17 real proving
+    /// is expensive; run explicitly with:
+    ///   cargo test --release -- --ignored b2_t5_sibling_equality_real_proof_roundtrip
+    #[test]
+    #[ignore = "expensive K=17 real proof; run explicitly in release mode"]
+    fn b2_t5_sibling_equality_real_proof_roundtrip() {
+        let w = super::tests::register_witness(7, 1, 2);
+
+        let t0 = Instant::now();
+        let params = Params::<vesta::Affine>::new(K);
+        let shape = FullKeyCircuit { witness: None };
+        let vk = keygen_vk(&params, &shape).expect("keygen_vk");
+        let pk = keygen_pk(&params, vk, &shape).expect("keygen_pk");
+        let keygen_ms = t0.elapsed().as_millis();
+
+        let instance = w.instance();
+        let inst_refs: Vec<&[F]> = vec![&instance];
+        let all: Vec<&[&[F]]> = vec![&inst_refs];
+        let circuit = FullKeyCircuit { witness: Some(w) };
+
+        let t1 = Instant::now();
+        let mut transcript = Blake2bWrite::<_, vesta::Affine, _>::init(vec![]);
+        create_proof(
+            &params,
+            &pk,
+            &[circuit],
+            &all,
+            StdRng::seed_from_u64(20261128),
+            &mut transcript,
+        )
+        .expect("create_proof");
+        let proof = transcript.finalize();
+        let prove_ms = t1.elapsed().as_millis();
+        assert!(!proof.is_empty(), "proof must not be empty");
+
+        let t2 = Instant::now();
+        let strategy = SingleVerifier::new(&params);
+        let mut reader = Blake2bRead::init(&proof[..]);
+        verify_proof(&params, pk.get_vk(), strategy, &all, &mut reader).expect("verify_proof");
+        let verify_ms = t2.elapsed().as_millis();
+
+        let csv = format!(
+            "scenario,path_depth,k,keygen_ms,prove_ms,verify_ms,proof_bytes\n\
+             B2_T5_sibling_equality,{FULL_KEY_BITS},{K},{keygen_ms},{prove_ms},{verify_ms},{}\n",
+            proof.len()
+        );
+        std::fs::write("results/B2_T5_real_proof.csv", csv).expect("write cost csv");
+        println!(
+            "B2-T5: eq={SIBLING_EQUALITY_COUNT} keygen={keygen_ms}ms prove={prove_ms}ms verify={verify_ms}ms proof={} bytes",
             proof.len()
         );
     }

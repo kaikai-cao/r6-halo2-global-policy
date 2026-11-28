@@ -1,0 +1,11 @@
+R6.4-B.1 cargo fmt -- --check evidence
+=======================================
+First check (before cargo fmt): exit=1
+  Reason: line-wrap formatting only (self.outer_new_path.as_deref() chain).
+  No semantic change; see report section 6.
+
+After applying 'cargo fmt', re-check:
+  cargo fmt -- --check  -> exit=0
+
+Final check re-run at report time:
+  cargo fmt -- --check  -> exit=0

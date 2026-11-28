@@ -53,6 +53,12 @@ pub struct AasmtWitness {
     pub base: FullWitness,
     pub inner_old_path: Vec<crate::aasmt::PathEntry>,
     pub inner_new_path: Vec<crate::aasmt::PathEntry>,
+    /// Negative-test fixture (R6.4-B.1): an independently supplied NEW outer
+    /// path. Honest witnesses leave this `None`, so the new walk reuses the
+    /// host's `base.outer_path`. When set, only the NEW outer walk consumes
+    /// these siblings. This injects attacker-controlled values into witness
+    /// cells; it never adds, removes or relaxes a production gate.
+    pub outer_new_path: Option<Vec<(F, bool)>>,
     /// (level, component, value) applied to the NEW path sibling Q.
     pub sibling_q_override: Option<(usize, usize, F)>,
     /// (level, component, value) applied to the NEW path parent Q.
@@ -72,6 +78,7 @@ impl fmt::Debug for AasmtWitness {
         f.debug_struct("AasmtWitness")
             .field("inner_old_path_len", &self.inner_old_path.len())
             .field("inner_new_path_len", &self.inner_new_path.len())
+            .field("outer_new_path", &self.outer_new_path.is_some())
             .field("sibling_q_override", &self.sibling_q_override.is_some())
             .field("parent_q_override", &self.parent_q_override.is_some())
             .field("arith_q_override", &self.arith_q_override.is_some())
@@ -94,6 +101,7 @@ impl AasmtWitness {
             base,
             inner_old_path: old,
             inner_new_path: new,
+            outer_new_path: None,
             sibling_q_override: None,
             parent_q_override: None,
             arith_q_override: None,
@@ -108,9 +116,16 @@ impl AasmtWitness {
     pub fn instance(&self, inner_old_h: F, inner_new_h: F) -> Vec<F> {
         let old_leaf = agent_leaf(inner_old_h, self.base.c_q_old());
         let new_leaf = agent_leaf(inner_new_h, self.base.c_q_new());
+        // Honest witnesses use the single host outer_path for both roots.
+        // The negative-test fixture folds the NEW root from the attacker-
+        // supplied path, modelling a prover who publishes a tampered root.
+        let new_outer = self
+            .outer_new_path
+            .as_deref()
+            .unwrap_or(&self.base.outer_path);
         vec![
             SparseMerkleTree::new_full().fold_path(old_leaf, &self.base.outer_path),
-            SparseMerkleTree::new_full().fold_path(new_leaf, &self.base.outer_path),
+            SparseMerkleTree::new_full().fold_path(new_leaf, new_outer),
             self.base.event_digest(),
             F::from(self.base.version_old),
             F::from(self.base.version_new),
@@ -595,9 +610,13 @@ impl AasmtConfig {
         bits: &[AssignedCell<F, F>],
         peers: Option<&[AssignedCell<F, F>]>,
         name: &str,
-    ) -> Result<AssignedCell<F, F>, Error> {
+    ) -> Result<(AssignedCell<F, F>, Vec<AssignedCell<F, F>>), Error> {
         assert_eq!(path.len(), AASMT_LEVELS);
         let mut cur = leaf;
+        // R6.4-B.1: expose each level's sibling cell so the NEW walk can be
+        // constrained equal to the OLD walk's sibling, closing the outer-path
+        // binding gap. Mirrors the inner walk_aasmt peer pattern.
+        let mut out_peers = Vec::with_capacity(AASMT_LEVELS);
         for (i, (sib, _)) in path.iter().enumerate() {
             let (l, r, s) = layouter.assign_region(
                 || format!("{name}_sel_{i}"),
@@ -638,8 +657,9 @@ impl AasmtConfig {
                 },
             )?;
             cur = self.hash::<3, L>(layouter, wn, &format!("{name}_node_{i}"))?;
+            out_peers.push(s);
         }
-        Ok(cur)
+        Ok((cur, out_peers))
     }
 }
 
@@ -1378,7 +1398,7 @@ impl Circuit<F> for AasmtCircuit {
             )?;
             config.hash::<3, _>(&mut layouter, words.try_into().unwrap(), "agent_new")?
         };
-        let global_old = config.walk_outer(
+        let (global_old, outer_peers_old) = config.walk_outer(
             &mut layouter,
             agent_old,
             &b.outer_path,
@@ -1386,12 +1406,17 @@ impl Circuit<F> for AasmtCircuit {
             None,
             "outer_old",
         )?;
-        let global_new = config.walk_outer(
+        // R6.4-B.1: bind the NEW outer walk's sibling cell at every level to
+        // the OLD walk's sibling cell. A tampered outer_new_path (negative-
+        // test fixture) now fails the permutation argument even though the
+        // published global root is recomputed consistently.
+        let outer_new_path = w.outer_new_path.as_deref().unwrap_or(&b.outer_path);
+        let (global_new, _outer_peers_new) = config.walk_outer(
             &mut layouter,
             agent_new,
-            &b.outer_path,
+            outer_new_path,
             &tag_bits,
-            None,
+            Some(&outer_peers_old),
             "outer_new",
         )?;
 
@@ -1694,6 +1719,90 @@ mod tests {
     fn has_gate(f: &[VerifyFailure]) -> bool {
         f.iter()
             .any(|x| matches!(x, VerifyFailure::ConstraintNotSatisfied { .. }))
+    }
+
+    /// R6.4-B.1 malicious witness: ONLY the NEW outer path's siblings at
+    /// `levels` are replaced by arbitrary field values, modelling unauthorised
+    /// changes to sibling Agent subtrees. All inner-AASMT paths, C_Q openings,
+    /// event digest and version values stay honest. The published NEW global
+    /// root is recomputed from the tampered path, so the ONLY inconsistency is
+    /// the outer sibling divergence the fix must reject.
+    fn outer_tamper_scenario(levels: &[usize]) -> (AasmtWitness, Vec<F>) {
+        let (mut w, _honest_inst) = register_scenario();
+        let mut tampered = w.base.outer_path.clone();
+        for &level in levels {
+            let (sib, dir) = tampered[level];
+            tampered[level] = (sib + F::ONE, dir);
+        }
+        w.outer_new_path = Some(tampered);
+
+        let fold = AasmtTree::new();
+        let oq = if w.base.kind == 1 {
+            [F::ZERO; 4]
+        } else {
+            crate::aasmt::record_summary(w.base.action, w.base.budget, STATUS_ACTIVE)
+        };
+        let nq = crate::aasmt::record_summary(
+            w.base.action,
+            w.base.budget,
+            if w.base.kind == 1 {
+                STATUS_ACTIVE
+            } else {
+                STATUS_REVOKED
+            },
+        );
+        let old_h = fold.fold(w.base.old_leaf_value(), oq, &w.inner_old_path).0;
+        let new_h = fold
+            .fold(w.base.new_record_commitment(), nq, &w.inner_new_path)
+            .0;
+        let inst = w.instance(old_h, new_h);
+        (w, inst)
+    }
+
+    // --- R6.4-B.1 minimal outer-path binding tests -----------------------
+    // Task A recorded (pre-fix, git parent c103e41): outer_tamper_scenario(&[0])
+    // returned mock_ok=true with 0 failures -> the vulnerability is real and
+    // reproducible. The same constructor is reused below after the fix.
+
+    #[test]
+    fn b1_honest_register_passes() {
+        let (w, inst) = register_scenario();
+        assert!(mock_ok(&w, &inst), "B1 honest REGISTER must pass: {:?}", w);
+    }
+
+    #[test]
+    fn b2_honest_revoke_passes() {
+        let (w, inst) = revoke_scenario();
+        assert!(mock_ok(&w, &inst), "B2 honest REVOKE must pass: {:?}", w);
+    }
+
+    #[test]
+    fn b3_single_outer_sibling_tamper_is_rejected() {
+        let (w, inst) = outer_tamper_scenario(&[0]);
+        let f = mock_failures(&w, &inst);
+        assert!(
+            has_permutation(&f),
+            "B3 single outer sibling tamper must be rejected by equality: {f:?}"
+        );
+    }
+
+    #[test]
+    fn b4_multi_level_outer_sibling_tamper_is_rejected() {
+        let (w, inst) = outer_tamper_scenario(&[0, 7, 63, 128]);
+        let f = mock_failures(&w, &inst);
+        let perm_count = f
+            .iter()
+            .filter(|x| matches!(x, VerifyFailure::Permutation { .. }))
+            .count();
+        assert!(
+            has_permutation(&f),
+            "B4 multi-level outer sibling tamper must be rejected: {f:?}"
+        );
+        // All four tampered levels must surface as permutation failures.
+        assert!(
+            perm_count >= 4,
+            "B4 expected >=4 permutation failures (one per tampered level), got {perm_count}: {f:?}"
+        );
     }
 
     #[test]

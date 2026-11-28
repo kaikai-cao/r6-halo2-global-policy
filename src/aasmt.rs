@@ -18,7 +18,7 @@ use ff::{Field, PrimeField};
 use pasta_curves::pallas::Base as F;
 
 use crate::field::{d_aasmt_node, poseidon};
-use crate::model::{ACTION_EXPORT, STATUS_ACTIVE, STATUS_REVOKED};
+use crate::model::{AgentState, ACTION_EXPORT, STATUS_ACTIVE, STATUS_REVOKED};
 use crate::smt::{full_key, full_key_bit, FullKey, FULL_KEY_BITS};
 
 /// Aggregate summary carried by every AASMT node: (c_E, c_D, c_R, B).
@@ -168,6 +168,23 @@ impl AasmtTree {
             out.push((h, q, full_key_bit(&key, level)));
         }
         out
+    }
+
+    /// R6.5-B: the SINGLE authoritative host-side AASMT constructor for one
+    /// Agent, derived from that Agent's FULL record set (ACTIVE + REVOKED
+    /// tombstones). Every V2 tree builder (f12, state::rebuild) and every
+    /// AASMT witness builder must call this function so there is exactly one
+    /// inner-root definition. Do NOT duplicate this logic in other modules.
+    pub fn of_agent(agent: &AgentState) -> Self {
+        let mut tree = Self::new();
+        for r in &agent.records {
+            tree.set(
+                &r.id,
+                r.commitment(),
+                record_summary(r.action, r.budget, r.status),
+            );
+        }
+        tree
     }
 
     /// Recompute (H,Q) from a leaf and a path. Used by tests and by the

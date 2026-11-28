@@ -26,7 +26,11 @@ pub struct StateCommitments {
     /// R6.1-A authoritative inner roots: complete-canonical-key trees.
     pub full_inner_roots: Vec<(F, F)>, // (tag, inner_root)
     /// R6.1-A authoritative global root: complete-canonical-key outer tree.
+    /// LEGACY / DIAGNOSTIC (R6.5-B): hash-only inner + 3-input agent leaf.
     pub full_global_root: F,
+    /// R6.5-B authoritative global root: AASMT inner + 4-input V2 agent leaf
+    /// (binds local version). This is the root the AASMT circuit commits to.
+    pub aasmt_global_root_v2: F,
 }
 
 // F1.4.1-R2: this structure holds private agent tags, inner roots, aggregate
@@ -42,6 +46,7 @@ impl std::fmt::Debug for StateCommitments {
             .field("global_root", &crate::model::REDACTED)
             .field("full_inner_roots_len", &self.full_inner_roots.len())
             .field("full_global_root", &crate::model::REDACTED)
+            .field("aasmt_global_root_v2", &crate::model::REDACTED)
             .finish()
     }
 }
@@ -86,12 +91,17 @@ pub fn rebuild(oracle: &Oracle) -> StateCommitments {
         let _ = key; // key is tag hex, kept for HashMap storage only
     }
 
+    // R6.5-B: derive the authoritative V2 global root from the SAME AASMT
+    // tree builder the circuit uses (single definition, no duplication).
+    let aasmt_global_root_v2 = crate::f12::aasmt_outer_tree_of_v2(oracle).root();
+
     StateCommitments {
         inner_roots,
         aggregate_commitments,
         global_root: outer_legacy.root(),
         full_inner_roots,
         full_global_root: outer_full.root(),
+        aasmt_global_root_v2,
     }
 }
 
@@ -290,6 +300,7 @@ mod tests {
             global_root: F::from(405_005u64),
             full_inner_roots: vec![(F::from(405_006u64), F::from(405_007u64))],
             full_global_root: F::from(405_008u64),
+            aasmt_global_root_v2: F::from(405_009u64),
         };
         let secrets = [
             F::from(405_001u64),
@@ -300,6 +311,7 @@ mod tests {
             F::from(405_006u64),
             F::from(405_007u64),
             F::from(405_008u64),
+            F::from(405_009u64),
         ];
         for rendered in [format!("{:?}", st), format!("{:#?}", st)] {
             for s in &secrets {

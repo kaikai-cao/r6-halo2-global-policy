@@ -51,13 +51,28 @@ pub fn d_aasmt_node() -> F {
     label_to_field("R6F-D-AASMTNODE-v1")
 }
 
+/// R6.5-B: domain tag for the v2 Agent leaf. Distinct from the legacy
+/// `R6F-D-AGENTLEAF-v1` tag in `smt::agent_leaf_tag()` so the v1 leaf cannot be
+/// reused as a v2 leaf. The v2 leaf additionally binds the Agent's local
+/// version: `AgentLeaf = Poseidon<4>(D_AGENT_V2, R_AASMT, C_Q, v_A)`.
+pub fn d_agent_v2() -> F {
+    label_to_field("R6F-D-AGENTLEAF-V2")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn domain_tags_are_distinct() {
-        let tags = [d_record(), d_aggregate(), d_node(), d_event()];
+        let tags = [
+            d_record(),
+            d_aggregate(),
+            d_node(),
+            d_event(),
+            d_aasmt_node(),
+            d_agent_v2(),
+        ];
         for i in 0..tags.len() {
             for j in (i + 1)..tags.len() {
                 assert_ne!(tags[i], tags[j]);

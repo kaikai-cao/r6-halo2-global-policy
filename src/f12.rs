@@ -56,6 +56,11 @@ pub fn full_inner_tree_of(agent: &AgentState) -> SparseMerkleTree {
 }
 
 /// R6.1-B: authoritative full-key outer tree built from all Agents.
+///
+/// LEGACY / DIAGNOSTIC ONLY (R6.5-B): this tree uses the hash-only
+/// `full_inner_tree_of` root and the 3-input `agent_leaf`. It is RETAINED so
+/// F1/F2/legacy tests keep their exact roots. It is NOT the authority for
+/// AASMT transition proofs. Use `aasmt_outer_tree_of_v2` for that.
 pub fn full_outer_tree_of(oracle: &Oracle) -> SparseMerkleTree {
     let mut t = SparseMerkleTree::new_full();
     for agent in oracle.agents.values() {
@@ -64,6 +69,37 @@ pub fn full_outer_tree_of(oracle: &Oracle) -> SparseMerkleTree {
         t.set_full(&agent.tag, outer_agent_leaf(inner.root(), cq));
     }
     t
+}
+
+/// R6.5-B: the SINGLE authoritative global-state tree. Each Agent leaf is
+/// `AgentLeaf_v2 = Poseidon<4>(D_AGENT_V2, R_AASMT_A, C_Q_A, v_A)` where
+/// `R_AASMT_A` is the unique AASMT inner root from `AasmtTree::of_agent`,
+/// `C_Q_A` the aggregate commitment and `v_A` the Agent's LOCAL version.
+/// The Agent tag is the outer-SMT path key. Both `state::rebuild` and the
+/// AASMT circuit instance/builder MUST agree with this tree.
+pub fn aasmt_outer_tree_of_v2(oracle: &Oracle) -> SparseMerkleTree {
+    use crate::aasmt::AasmtTree;
+    use crate::smt::agent_leaf_v2;
+    let mut t = SparseMerkleTree::new_full();
+    for agent in oracle.agents.values() {
+        let inner_root = AasmtTree::of_agent(agent).root().0;
+        let cq = agent.aggregate.commitment(agent.aggregate_blinding);
+        t.set_full(
+            &agent.tag,
+            agent_leaf_v2(inner_root, cq, F::from(agent.version)),
+        );
+    }
+    t
+}
+
+/// R6.5-B: authoritative AASMT Agent leaf for one tag. Shared by host checks
+/// and tests; must equal the circuit's in-circuit agent_old/new leaf.
+pub fn aasmt_agent_leaf_v2(agent: &crate::model::AgentState) -> F {
+    use crate::aasmt::AasmtTree;
+    use crate::smt::agent_leaf_v2;
+    let inner_root = AasmtTree::of_agent(agent).root().0;
+    let cq = agent.aggregate.commitment(agent.aggregate_blinding);
+    agent_leaf_v2(inner_root, cq, F::from(agent.version))
 }
 
 /// Apply a certified event to an Oracle. REVOKE is bound to the exact stored

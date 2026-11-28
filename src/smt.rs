@@ -42,6 +42,26 @@ pub fn agent_leaf(inner_root: F, aggregate_commitment: F) -> F {
     poseidon::<3>([agent_leaf_tag(), inner_root, aggregate_commitment])
 }
 
+/// R6.5-B authoritative Agent leaf: binds the AASMT inner root, the aggregate
+/// commitment C_Q and the Agent's LOCAL version in one Poseidon digest.
+///
+/// `AgentLeaf = Poseidon<4>(D_AGENT_V2, R_AASMT, C_Q, v_A)`.
+/// The Agent tag remains the outer-SMT path key, not a hash input.
+/// This is deliberately a distinct domain and arity from the legacy
+/// `agent_leaf` so a v1 leaf can never be reinterpreted as a v2 leaf.
+pub fn agent_leaf_v2_tag() -> F {
+    crate::field::d_agent_v2()
+}
+
+pub fn agent_leaf_v2(inner_root: F, aggregate_commitment: F, local_version: F) -> F {
+    poseidon::<4>([
+        agent_leaf_v2_tag(),
+        inner_root,
+        aggregate_commitment,
+        local_version,
+    ])
+}
+
 /// Complete canonical key of a Pallas Base field element: all 32 bytes of
 /// `F::to_repr()`. Byte 0 is the least-significant byte; bit 0 is its LSB.
 pub type FullKey = [u8; 32];
@@ -361,6 +381,20 @@ mod tests {
         let x = node_hash(F::from(1u64), F::from(2u64));
         let y = agent_leaf(F::from(1u64), F::from(2u64));
         assert_ne!(x, y);
+    }
+
+    #[test]
+    fn r6_5_b_v2_leaf_binds_local_version_and_is_domain_separated() {
+        let root = F::from(11u64);
+        let cq = F::from(22u64);
+        // Same (root, C_Q) with different local versions must give different leaves.
+        let v0 = agent_leaf_v2(root, cq, F::ZERO);
+        let v1 = agent_leaf_v2(root, cq, F::ONE);
+        assert_ne!(v0, v1, "local version must be bound into the v2 leaf");
+        // v2 tag must be distinct from the legacy 3-input leaf tag.
+        assert_ne!(agent_leaf_v2_tag(), agent_leaf_tag());
+        // A v1 leaf must never equal a v2 leaf even with identical inputs.
+        assert_ne!(agent_leaf(root, cq), v0);
     }
 
     #[test]

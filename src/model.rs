@@ -216,9 +216,17 @@ impl ModelError {
 }
 
 /// Pure-Rust Oracle: owns all agents' states keyed by tag field hex.
+///
+/// R6.5-B: `global_version` is a REAL field of the global state, not an
+/// external number passed to the circuit. It advances by exactly one on every
+/// accepted REGISTER/REVOKE regardless of which Agent is the target, so a
+/// cross-Agent interleaved sequence forms one continuous chain. The Agent's
+/// own `version` remains a separate per-Agent local version.
 #[derive(Clone, Default)]
 pub struct Oracle {
     pub agents: HashMap<String, AgentState>,
+    /// System-wide monotonic version. 0 at Genesis; +1 per accepted update.
+    pub global_version: u64,
 }
 
 impl fmt::Debug for Oracle {
@@ -251,6 +259,57 @@ impl Oracle {
         self.agents.get(&Self::key(tag))
     }
 
+    pub fn global_version(&self) -> u64 {
+        self.global_version
+    }
+
+    /// R6.5-B Genesis helper: pre-enrol an Agent with an EMPTY authorization
+    /// set at local version 0. Agent enrolment is a trusted initialization
+    /// boundary, NOT a circuit-proven transition. Returns an error if the tag
+    /// is already present, so a Genesis list cannot silently double-enrol.
+    pub fn enroll_agent(&mut self, tag: F) -> Result<(), ModelError> {
+        let key = Self::key(&tag);
+        if self.agents.contains_key(&key) {
+            return Err(ModelError::new("AGENT_ALREADY_ENROLLED"));
+        }
+        self.agents.insert(
+            key,
+            AgentState {
+                tag,
+                records: Vec::new(),
+                aggregate: Aggregate::default(),
+                version: 0,
+                aggregate_blinding: Self::fresh_blinding(),
+            },
+        );
+        Ok(())
+    }
+
+    /// R6.5-B Genesis validation: every enrolled Agent must have a coherent
+    /// aggregate recomputed from its FULL record set (including REVOKED
+    /// tombstones) and satisfy policy P, at local version 0. This is a
+    /// host-side auditor, not an in-circuit proof of the external roster.
+    pub fn validate_genesis(&self) -> Result<(), ModelError> {
+        if self.global_version != 0 {
+            return Err(ModelError::new("GENESIS_GLOBAL_VERSION_NOT_ZERO"));
+        }
+        if self.agents.is_empty() {
+            return Err(ModelError::new("GENESIS_NO_AGENTS"));
+        }
+        for state in self.agents.values() {
+            if state.version != 0 {
+                return Err(ModelError::new("GENESIS_LOCAL_VERSION_NOT_ZERO"));
+            }
+            if state.aggregate != self.recompute_aggregate(&state.tag) {
+                return Err(ModelError::new("GENESIS_AGGREGATE_MISMATCH"));
+            }
+            if !state.aggregate.policy_holds() {
+                return Err(ModelError::new("GENESIS_POLICY_VIOLATION"));
+            }
+        }
+        Ok(())
+    }
+
     /// Apply a REGISTER event certified by Registry (digest supplied externally).
     pub fn register(
         &mut self,
@@ -270,6 +329,13 @@ impl Oracle {
             return Err(ModelError::new("INVALID_ACTION"));
         }
 
+        // R6.5-B note: this method retains its historical auto-create
+        // behaviour so F1/F2/legacy tests are unaffected. The R6.5-B
+        // fixed-Agent boundary is enforced at the WITNESS layer:
+        // `build_aasmt_witness` requires the target Agent to already exist in
+        // the `before` snapshot, so a first-enrolment REGISTER can never
+        // become a proven transition. R6.5-B scenarios call `enroll_agent`
+        // explicitly at Genesis.
         let key = Self::key(&event.tag);
         let state = self.agents.entry(key).or_insert_with(|| AgentState {
             tag: event.tag,
@@ -290,6 +356,17 @@ impl Oracle {
             return Err(ModelError::new("DUPLICATE_GRANT_ID"));
         }
 
+        // R6.5-B atomicity: compute BOTH version increments with checked_add
+        // BEFORE mutating any record, aggregate or version. Any overflow or
+        // policy failure returns early leaving the Oracle unchanged.
+        let new_local_version = state
+            .version
+            .checked_add(1)
+            .ok_or_else(|| ModelError::new("LOCAL_VERSION_OVERFLOW"))?;
+        let new_global_version = self
+            .global_version
+            .checked_add(1)
+            .ok_or_else(|| ModelError::new("GLOBAL_VERSION_OVERFLOW"))?;
         // Accepted transition: post-state gets a fresh independent blinding.
         let new_blinding = Self::fresh_blinding();
         let mut agg = state.aggregate;
@@ -312,18 +389,20 @@ impl Oracle {
             return Err(ModelError::new("POLICY_VIOLATION"));
         }
 
+        // Commit point: no fallible operation past here.
         state.records.push(GrantRecord {
             id: event.id,
             issuer: event.issuer,
             tag: event.tag,
             action: event.action,
             budget: event.budget,
-            epoch: state.version + 1,
+            epoch: new_local_version,
             status: STATUS_ACTIVE,
         });
         state.aggregate = agg;
-        state.version += 1;
+        state.version = new_local_version;
         state.aggregate_blinding = new_blinding;
+        self.global_version = new_global_version;
         Ok(self.commitment_of(event.tag))
     }
 
@@ -370,6 +449,16 @@ impl Oracle {
             return Err(ModelError::new("EVENT_RECORD_MISMATCH"));
         }
 
+        // R6.5-B atomicity: compute BOTH version increments with checked_add
+        // BEFORE mutating the record, aggregate or versions.
+        let new_local_version = state
+            .version
+            .checked_add(1)
+            .ok_or_else(|| ModelError::new("LOCAL_VERSION_OVERFLOW"))?;
+        let new_global_version = self
+            .global_version
+            .checked_add(1)
+            .ok_or_else(|| ModelError::new("GLOBAL_VERSION_OVERFLOW"))?;
         // Accepted transition: post-state gets a fresh independent blinding.
         let new_blinding = Self::fresh_blinding();
         let mut agg = state.aggregate;
@@ -396,14 +485,16 @@ impl Oracle {
             return Err(ModelError::new("POLICY_VIOLATION"));
         }
 
+        // Commit point: no fallible operation past here.
         state.records[pos] = GrantRecord {
-            epoch: state.version + 1,
+            epoch: new_local_version,
             status: STATUS_REVOKED,
             ..old
         };
         state.aggregate = agg;
-        state.version += 1;
+        state.version = new_local_version;
         state.aggregate_blinding = new_blinding;
+        self.global_version = new_global_version;
         Ok(self.commitment_of(event.tag))
     }
 

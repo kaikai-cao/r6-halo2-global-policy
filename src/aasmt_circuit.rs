@@ -6,9 +6,10 @@
 //! Genesis certification, C_event privacy, anti-rollback, formal soundness/ZK
 //! and performance comparison are explicitly out of scope.
 //!
-//! Frozen seven-item public instance layout:
+//! Frozen seven-item public instance layout (R6.5-B semantics):
 //!   [0] old global root, [1] new global root, [2] C_event,
-//!   [3] version_old, [4] version_new, [5] C_Q_old, [6] C_Q_new.
+//!   [3] GV_old, [4] GV_new, [5] C_Q_old, [6] C_Q_new.
+//! Per-Agent local versions stay private and are bound into Agent leaves.
 
 use std::fmt;
 
@@ -31,7 +32,7 @@ use crate::aasmt::Summary;
 use crate::field::{d_aasmt_node, d_aggregate, d_event, d_node, d_record};
 use crate::full_circuit::FullWitness;
 use crate::model::BUDGET_MAX;
-use crate::smt::{agent_leaf, agent_leaf_tag, SparseMerkleTree, FULL_KEY_BITS};
+use crate::smt::{agent_leaf_v2, agent_leaf_v2_tag, SparseMerkleTree, FULL_KEY_BITS};
 
 const AASMT_WORDS: usize = 11;
 const AASMT_LEVELS: usize = FULL_KEY_BITS;
@@ -71,6 +72,18 @@ pub struct AasmtWitness {
     pub b_override: Option<F>,
     /// Replace the constrained status_new cell.
     pub status_new_override: Option<F>,
+    /// R6.5-B: system-wide versions carried by this single step. These are
+    /// the witnesses for public instances [3]/[4]; independent from the
+    /// target Agent's LOCAL versions in `base.version_old/new`.
+    pub global_version_old: u64,
+    pub global_version_new: u64,
+    /// Negative-test fixture: replace the OLD/NEW global-version witness cell
+    /// (true = old) so it disagrees with the public instance value.
+    pub gv_override: Option<(bool, F)>,
+    /// Negative-test fixture: replace the local version that feeds the OLD/NEW
+    /// Agent-leaf hash (true = old), so the leaf-bound version disagrees with
+    /// the arithmetic-gate version cell.
+    pub leaf_version_override: Option<(bool, F)>,
 }
 
 impl fmt::Debug for AasmtWitness {
@@ -85,6 +98,13 @@ impl fmt::Debug for AasmtWitness {
             .field("cq_blinding_override", &self.cq_blinding_override.is_some())
             .field("b_override", &self.b_override.is_some())
             .field("status_new_override", &self.status_new_override.is_some())
+            .field("global_version_old", &self.global_version_old)
+            .field("global_version_new", &self.global_version_new)
+            .field("gv_override", &self.gv_override.is_some())
+            .field(
+                "leaf_version_override",
+                &self.leaf_version_override.is_some(),
+            )
             .finish()
     }
 }
@@ -108,14 +128,32 @@ impl AasmtWitness {
             cq_blinding_override: None,
             b_override: None,
             status_new_override: None,
+            global_version_old: 0,
+            global_version_new: 0,
+            gv_override: None,
+            leaf_version_override: None,
         }
+    }
+
+    /// R6.5-B: build a witness with explicit system-wide versions. The
+    /// `global_version_old/new` are bound to public instances [3]/[4]; the
+    /// target Agent's local versions remain in `base.version_old/new`.
+    pub fn with_global_versions(mut self, gv_old: u64, gv_new: u64) -> Self {
+        self.global_version_old = gv_old;
+        self.global_version_new = gv_new;
+        self
     }
 
     /// Seven instances computed from AASMT inner roots (not from the legacy
     /// hash-only inner tree). The outer tree stays hash-only by design.
+    ///
+    /// R6.5-B: Agent leaves are the 4-input V2 form binding the local version;
+    /// instances [3]/[4] carry the GLOBAL versions, not the Agent-local ones.
     pub fn instance(&self, inner_old_h: F, inner_new_h: F) -> Vec<F> {
-        let old_leaf = agent_leaf(inner_old_h, self.base.c_q_old());
-        let new_leaf = agent_leaf(inner_new_h, self.base.c_q_new());
+        let v_old = F::from(self.base.version_old);
+        let v_new = F::from(self.base.version_new);
+        let old_leaf = agent_leaf_v2(inner_old_h, self.base.c_q_old(), v_old);
+        let new_leaf = agent_leaf_v2(inner_new_h, self.base.c_q_new(), v_new);
         // Honest witnesses use the single host outer_path for both roots.
         // The negative-test fixture folds the NEW root from the attacker-
         // supplied path, modelling a prover who publishes a tampered root.
@@ -127,8 +165,8 @@ impl AasmtWitness {
             SparseMerkleTree::new_full().fold_path(old_leaf, &self.base.outer_path),
             SparseMerkleTree::new_full().fold_path(new_leaf, new_outer),
             self.base.event_digest(),
-            F::from(self.base.version_old),
-            F::from(self.base.version_new),
+            F::from(self.global_version_old),
+            F::from(self.global_version_new),
             self.base.c_q_old(),
             self.base.c_q_new(),
         ]
@@ -161,6 +199,9 @@ pub struct AasmtConfig {
     epoch: Column<Advice>,
     version_old: Column<Advice>,
     version_new: Column<Advice>,
+    /// R6.5-B: system-wide version cells (public instances [3]/[4]).
+    global_version_old: Column<Advice>,
+    global_version_new: Column<Advice>,
     r_q_old: Column<Advice>,
     r_q_new: Column<Advice>,
     record_epoch_old: Column<Advice>,
@@ -696,6 +737,9 @@ impl Circuit<F> for AasmtCircuit {
         let epoch = meta.advice_column();
         let version_old = meta.advice_column();
         let version_new = meta.advice_column();
+        // R6.5-B: global-version cells, bound to public instances [3]/[4].
+        let global_version_old = meta.advice_column();
+        let global_version_new = meta.advice_column();
         let r_q_old = meta.advice_column();
         let r_q_new = meta.advice_column();
         let record_epoch_old = meta.advice_column();
@@ -766,6 +810,8 @@ impl Circuit<F> for AasmtCircuit {
             epoch,
             version_old,
             version_new,
+            global_version_old,
+            global_version_new,
             r_q_old,
             r_q_new,
             record_epoch_old,
@@ -821,7 +867,10 @@ impl Circuit<F> for AasmtCircuit {
                     g(c_d_new) - g(c_d_old) - a.clone() * (one() - two() * k.clone()),
                     g(c_r_new) - g(c_r_old) - k.clone(),
                     g(b_new) - g(b_old) - g(budget) * (one() - two() * k),
+                    // R6.5-B: target-Agent LOCAL version increments by one.
                     g(version_new) - g(version_old) - one(),
+                    // R6.5-B: system-wide GLOBAL version increments by one.
+                    g(global_version_new) - g(global_version_old) - one(),
                 ],
             )
         });
@@ -1005,6 +1054,8 @@ impl Circuit<F> for AasmtCircuit {
             epoch,
             version_old,
             version_new,
+            global_version_old,
+            global_version_new,
             r_q_old,
             r_q_new,
             record_epoch_old,
@@ -1133,6 +1184,19 @@ impl Circuit<F> for AasmtCircuit {
                 let epoch = assign(config.epoch, av(b.epoch), "epoch")?;
                 let vo = assign(config.version_old, av(b.version_old), "vo")?;
                 let vn = assign(config.version_new, av(b.version_new), "vn")?;
+                // R6.5-B: system-wide version witness cells. Negative fixture
+                // `gv_override` injects a value that disagrees with the public
+                // instance, so the instance binding below must reject it.
+                let gvo_val = match w.gv_override {
+                    Some((true, v)) => Value::known(v),
+                    _ => av(w.global_version_old),
+                };
+                let gvn_val = match w.gv_override {
+                    Some((false, v)) => Value::known(v),
+                    _ => av(w.global_version_new),
+                };
+                let gvo = assign(config.global_version_old, gvo_val, "gvo")?;
+                let gvn = assign(config.global_version_new, gvn_val, "gvn")?;
                 let _reo = assign(config.record_epoch_old, av(b.record_epoch_old), "reo")?;
                 let _ren = assign(config.record_epoch_new, av(b.record_epoch_new), "ren")?;
                 let r_q_old = assign(config.r_q_old, Value::known(b.r_q_old), "rqo")?;
@@ -1187,6 +1251,8 @@ impl Circuit<F> for AasmtCircuit {
                     epoch,
                     vo,
                     vn,
+                    gvo,
+                    gvn,
                     r_q_old,
                     r_q_new,
                     status_new,
@@ -1207,6 +1273,8 @@ impl Circuit<F> for AasmtCircuit {
             epoch,
             vo,
             vn,
+            gvo,
+            gvn,
             r_q_old,
             r_q_new,
             status_new,
@@ -1325,6 +1393,9 @@ impl Circuit<F> for AasmtCircuit {
                 let bud = budget.copy_advice(|| "budget", &mut region, config.budget, 0)?;
                 let _vo = vo.copy_advice(|| "vo", &mut region, config.version_old, 0)?;
                 let _vn = vn.copy_advice(|| "vn", &mut region, config.version_new, 0)?;
+                // R6.5-B: GV cells feed the global-version increment gate.
+                let _gvo = gvo.copy_advice(|| "gvo", &mut region, config.global_version_old, 0)?;
+                let _gvn = gvn.copy_advice(|| "gvn", &mut region, config.global_version_new, 0)?;
                 let r_old = r_q_old.copy_advice(|| "rqo", &mut region, config.r_q_old, 0)?;
                 let r_new = r_q_new.copy_advice(|| "rqn", &mut region, config.r_q_new, 0)?;
                 config.q_arith.enable(&mut region, 0)?;
@@ -1334,6 +1405,22 @@ impl Circuit<F> for AasmtCircuit {
             },
         )?;
         let (q_arith, _k2, _a2, _bud2, r_old_arith, r_new_arith) = arith;
+
+        // R6.5-B: canonical u64 range constraints for all FOUR version values.
+        // The existing u64 gadget enforces src = sum of four 16-bit limbs and
+        // range-checks each limb; a field value >= 2^64 (modular wrap) cannot
+        // be expressed and is rejected. This covers local v_old/v_new and
+        // global GV_old/GV_new, each in its own 4-row band.
+        layouter.assign_region(
+            || "version_u64_range",
+            |mut region| {
+                config.u64_gadget(&mut region, &vo, 0, "v_old")?;
+                config.u64_gadget(&mut region, &vn, 4, "v_new")?;
+                config.u64_gadget(&mut region, &gvo, 8, "gv_old")?;
+                config.u64_gadget(&mut region, &gvn, 12, "gv_new")?;
+                Ok(())
+            },
+        )?;
 
         let cq_old = {
             let rq = match w.cq_blinding_override {
@@ -1374,29 +1461,60 @@ impl Circuit<F> for AasmtCircuit {
             config.hash::<6, _>(&mut layouter, words.try_into().unwrap(), "cq_new")?
         };
 
+        // R6.5-B: AgentLeaf = Poseidon<4>(D_AGENT_V2, R_AASMT, C_Q, v_local).
+        // The version word is the SAME cell (`vo`/`vn`) used by the epoch
+        // binding and local-version increment gate -- no independent host
+        // recomputation. A negative fixture may inject a divergent version
+        // word, which then breaks the global-root instance binding.
         let agent_old = {
-            let words = config.words(
-                &mut layouter,
-                &[
-                    Word::Const(agent_leaf_tag()),
-                    Word::Copy(&inner_old_h),
-                    Word::Copy(&cq_old),
-                ],
-                "agent_old_words",
-            )?;
-            config.hash::<3, _>(&mut layouter, words.try_into().unwrap(), "agent_old")?
+            let words = match w.leaf_version_override {
+                Some((true, v)) => config.words(
+                    &mut layouter,
+                    &[
+                        Word::Const(agent_leaf_v2_tag()),
+                        Word::Copy(&inner_old_h),
+                        Word::Copy(&cq_old),
+                        Word::Const(v),
+                    ],
+                    "agent_old_words",
+                )?,
+                _ => config.words(
+                    &mut layouter,
+                    &[
+                        Word::Const(agent_leaf_v2_tag()),
+                        Word::Copy(&inner_old_h),
+                        Word::Copy(&cq_old),
+                        Word::Copy(&vo),
+                    ],
+                    "agent_old_words",
+                )?,
+            };
+            config.hash::<4, _>(&mut layouter, words.try_into().unwrap(), "agent_old")?
         };
         let agent_new = {
-            let words = config.words(
-                &mut layouter,
-                &[
-                    Word::Const(agent_leaf_tag()),
-                    Word::Copy(&inner_new_h),
-                    Word::Copy(&cq_new),
-                ],
-                "agent_new_words",
-            )?;
-            config.hash::<3, _>(&mut layouter, words.try_into().unwrap(), "agent_new")?
+            let words = match w.leaf_version_override {
+                Some((false, v)) => config.words(
+                    &mut layouter,
+                    &[
+                        Word::Const(agent_leaf_v2_tag()),
+                        Word::Copy(&inner_new_h),
+                        Word::Copy(&cq_new),
+                        Word::Const(v),
+                    ],
+                    "agent_new_words",
+                )?,
+                _ => config.words(
+                    &mut layouter,
+                    &[
+                        Word::Const(agent_leaf_v2_tag()),
+                        Word::Copy(&inner_new_h),
+                        Word::Copy(&cq_new),
+                        Word::Copy(&vn),
+                    ],
+                    "agent_new_words",
+                )?,
+            };
+            config.hash::<4, _>(&mut layouter, words.try_into().unwrap(), "agent_new")?
         };
         let (global_old, outer_peers_old) = config.walk_outer(
             &mut layouter,
@@ -1420,12 +1538,15 @@ impl Circuit<F> for AasmtCircuit {
             "outer_new",
         )?;
 
+        // R6.5-B: instances [3]/[4] are the GLOBAL versions (GV), not the
+        // target Agent's local versions. Local versions are private witness
+        // and bound only inside the V2 Agent leaf + epoch gate.
         for (cell, idx) in [
             (&global_old, 0),
             (&global_new, 1),
             (&c_event, 2),
-            (&vo, 3),
-            (&vn, 4),
+            (&gvo, 3),
+            (&gvn, 4),
             (&cq_old, 5),
             (&cq_new, 6),
         ] {
@@ -1459,15 +1580,9 @@ use crate::model::{AgentState, EventKind, Oracle, RegistryEvent, STATUS_ACTIVE, 
 /// Build the AASMT inner tree for one Agent. Leaf hash is the record
 /// commitment; leaf summary is derived from that record's own fields.
 pub fn aasmt_tree_of(agent: &AgentState) -> AasmtTree {
-    let mut tree = AasmtTree::new();
-    for r in &agent.records {
-        tree.set(
-            &r.id,
-            r.commitment(),
-            crate::aasmt::record_summary(r.action, r.budget, r.status),
-        );
-    }
-    tree
+    // R6.5-B: delegate to the single authoritative constructor so host tree
+    // building, state::rebuild and this witness builder cannot diverge.
+    AasmtTree::of_agent(agent)
 }
 
 /// Build an AASMT witness for one accepted transition.
@@ -1517,7 +1632,10 @@ pub fn build_aasmt_witness(before: &Oracle, after: &Oracle, event: &RegistryEven
         record_epoch_old,
         record_epoch_new: st1.version,
         inner_path: Vec::new(), // AASMT uses the typed paths below.
-        outer_path: crate::f12::full_outer_tree_of(before).path_full(&tag),
+        // R6.5-B: the outer path MUST come from the same authoritative V2
+        // tree (AASMT inner + V2 leaf) that `instance()` and `state::rebuild`
+        // use. Using the legacy hash-only tree here was the R6.4-D fault.
+        outer_path: crate::f12::aasmt_outer_tree_of_v2(before).path_full(&tag),
         old_leaf_override: None,
     };
 
@@ -1562,7 +1680,25 @@ pub fn build_aasmt_witness(before: &Oracle, after: &Oracle, event: &RegistryEven
     assert_eq!(fold0, root0, "old path must fold to old AASMT root");
     assert_eq!(fold1, root1, "new path must fold to new AASMT root");
 
-    AasmtWitness::new(base, path0, path1)
+    // R6.5-B host consistency: authoritative V2 global root must equal the
+    // root `instance()` will publish, for BEFORE and AFTER snapshots. This is
+    // a builder invariant, not a substitute for in-circuit binding.
+    let w = AasmtWitness::new(base, path0, path1)
+        .with_global_versions(before.global_version, after.global_version);
+    let inst = w.instance(root0, root1);
+    assert_eq!(
+        inst[0],
+        crate::f12::aasmt_outer_tree_of_v2(before).root(),
+        "instance old root must equal authoritative V2 global root"
+    );
+    assert_eq!(
+        inst[1],
+        crate::f12::aasmt_outer_tree_of_v2(after).root(),
+        "instance new root must equal authoritative V2 global root"
+    );
+    assert_eq!(inst[3], F::from(before.global_version));
+    assert_eq!(inst[4], F::from(after.global_version));
+    w
 }
 
 /// Circuit-shape metadata for R6.3-E diagnostics. Reads the same
@@ -1619,7 +1755,7 @@ mod tests {
     // The real keygen/proof feasibility is checked separately at K=17/K=18.
     const K: u32 = 18;
 
-    fn ev(
+    pub(super) fn ev(
         kind: EventKind,
         id: u64,
         issuer: u64,
@@ -1770,7 +1906,7 @@ mod tests {
     ///
     /// Returns (witness, instances, divergence_level, changed_levels).
     fn concrete_agent_b_tamper_scenario() -> (AasmtWitness, Vec<F>, usize, Vec<usize>) {
-        use crate::f12::{full_inner_tree_of, full_outer_tree_of};
+        use crate::f12::{aasmt_agent_leaf_v2, aasmt_outer_tree_of_v2};
         use crate::smt::full_key_bit;
 
         let tag_a = F::from(7u64);
@@ -1802,7 +1938,7 @@ mod tests {
 
         // Real outer-layer divergence: find the highest key bit where A and B
         // differ; at that level A's sibling subtree contains B's leaf.
-        let tree = full_outer_tree_of(&before);
+        let tree = aasmt_outer_tree_of_v2(&before);
         let ka = tree.key_of(&tag_a);
         let kb = tree.key_of(&tag_b);
         let divergence = (0..AASMT_LEVELS)
@@ -1812,8 +1948,8 @@ mod tests {
 
         // Honest OLD path (from the outer tree A witness was built on) and the
         // attacker's NEW path (from the AFTER-B outer tree at A's position).
-        let honest_path = full_outer_tree_of(&before).path_full(&tag_a);
-        let malicious_path = full_outer_tree_of(&after_b).path_full(&tag_a);
+        let honest_path = aasmt_outer_tree_of_v2(&before).path_full(&tag_a);
+        let malicious_path = aasmt_outer_tree_of_v2(&after_b).path_full(&tag_a);
         assert_eq!(honest_path.len(), AASMT_LEVELS);
         assert_eq!(malicious_path.len(), AASMT_LEVELS);
 
@@ -1830,30 +1966,16 @@ mod tests {
         // Verify the injected sibling is a genuine subtree root: folding B's
         // OLD leaf along the honest path and B's NEW leaf along the malicious
         // path must each reconstruct the respective real outer tree roots.
-        let leaf_b_old = crate::smt::agent_leaf(
-            full_inner_tree_of(before.agent(&tag_b).unwrap()).root(),
-            before
-                .agent(&tag_b)
-                .unwrap()
-                .aggregate
-                .commitment(before.agent(&tag_b).unwrap().aggregate_blinding),
-        );
-        let leaf_b_new = crate::smt::agent_leaf(
-            full_inner_tree_of(after_b.agent(&tag_b).unwrap()).root(),
-            after_b
-                .agent(&tag_b)
-                .unwrap()
-                .aggregate
-                .commitment(after_b.agent(&tag_b).unwrap().aggregate_blinding),
-        );
-        assert_ne!(leaf_b_old, leaf_b_new, "B's real outer leaf must change");
+        let leaf_b_old = aasmt_agent_leaf_v2(before.agent(&tag_b).unwrap());
+        let leaf_b_new = aasmt_agent_leaf_v2(after_b.agent(&tag_b).unwrap());
+        assert_ne!(leaf_b_old, leaf_b_new, "B's real V2 outer leaf must change");
         // B's honest sibling path at its own position reconstructs the real
         // AFTER-B root — confirming malicious_path's siblings are real nodes.
-        let path_b_new = full_outer_tree_of(&after_b).path_full(&tag_b);
+        let path_b_new = aasmt_outer_tree_of_v2(&after_b).path_full(&tag_b);
         assert_eq!(
-            full_outer_tree_of(&after_b).fold_path(leaf_b_new, &path_b_new),
-            full_outer_tree_of(&after_b).root(),
-            "B's changed leaf must fold to the real AFTER-B outer root"
+            aasmt_outer_tree_of_v2(&after_b).fold_path(leaf_b_new, &path_b_new),
+            aasmt_outer_tree_of_v2(&after_b).root(),
+            "B's changed V2 leaf must fold to the real AFTER-B outer root"
         );
 
         let mut w_tampered = w.clone();
@@ -2095,6 +2217,515 @@ mod tests {
             has_gate(&f) || has_permutation(&f),
             "status_new != kind must reject: {f:?}"
         );
+    }
+}
+
+/// R6.5-B: unified global-state prototype tests. These validate that
+/// A REGISTER -> B REGISTER -> A REVOKE -> B REGISTER forms ONE global chain
+/// with continuous (R_global, GV), that each Agent's local version advances
+/// independently, and that version/root divergences are rejected. All checks
+/// are MockProver / host-side only: NO real proving pipeline.
+#[cfg(test)]
+mod r65b_tests {
+    use super::tests::ev;
+    use super::*;
+    use crate::f12::{aasmt_agent_leaf_v2, aasmt_outer_tree_of_v2, apply_event};
+    use crate::model::{
+        EventKind, GrantRecord, Oracle, ACTION_DELETE, ACTION_EXPORT, STATUS_ACTIVE,
+    };
+    use halo2_proofs::dev::MockProver;
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+
+    const K: u32 = 18;
+
+    fn mock_run(w: &AasmtWitness, inst: &[F]) -> bool {
+        // Reuse the same domain size as the frozen AASMT tests.
+        let prover = MockProver::run(
+            K,
+            &AasmtCircuit {
+                witness: Some(w.clone()),
+            },
+            vec![inst.to_vec()],
+        )
+        .expect("mock run");
+        prover.verify().is_ok()
+    }
+
+    fn mock_err(w: &AasmtWitness, inst: &[F]) -> Vec<halo2_proofs::dev::VerifyFailure> {
+        MockProver::run(
+            K,
+            &AasmtCircuit {
+                witness: Some(w.clone()),
+            },
+            vec![inst.to_vec()],
+        )
+        .expect("mock run")
+        .verify()
+        .err()
+        .unwrap_or_default()
+    }
+
+    fn assert_rejected(label: &str, w: &AasmtWitness, inst: &[F]) {
+        let f = mock_err(w, inst);
+        assert!(!f.is_empty(), "{label} must be rejected: {f:?}");
+    }
+
+    /// Honest A REGISTER from Genesis, returned together with both snapshots.
+    fn honest_step() -> (Oracle, Oracle, RegistryEvent, AasmtWitness, Vec<F>) {
+        let before = genesis();
+        let event = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
+        let mut after = before.clone();
+        apply_event(&mut after, &event);
+        let (w, inst) = step(&before, &after, &event);
+        (before, after, event, w, inst)
+    }
+
+    /// Authoritative AASMT inner roots for the target Agent of one step.
+    fn step_roots(before: &Oracle, after: &Oracle, event: &RegistryEvent) -> (F, F) {
+        (
+            aasmt_tree_of(before.agent(&event.tag).unwrap()).root().0,
+            aasmt_tree_of(after.agent(&event.tag).unwrap()).root().0,
+        )
+    }
+
+    /// Fold a (possibly tampered) witness' inner paths exactly as the circuit
+    /// does, so a negative fixture can publish a self-consistent but
+    /// host-divergent root and be detected at the authority layer.
+    fn fold_witness_roots(w: &AasmtWitness) -> (F, F) {
+        let tree = AasmtTree::new();
+        let old_q = if w.base.kind == 1 {
+            [F::ZERO; 4]
+        } else {
+            crate::aasmt::record_summary(w.base.action, w.base.budget, STATUS_ACTIVE)
+        };
+        let new_q = crate::aasmt::record_summary(
+            w.base.action,
+            w.base.budget,
+            if w.base.kind == 1 {
+                STATUS_ACTIVE
+            } else {
+                STATUS_REVOKED
+            },
+        );
+        (
+            tree.fold(w.base.old_leaf_value(), old_q, &w.inner_old_path)
+                .0,
+            tree.fold(w.base.new_record_commitment(), new_q, &w.inner_new_path)
+                .0,
+        )
+    }
+
+    /// Genesis: pre-enrol A(tag7), B(tag8), both local version 0, GV=0.
+    fn genesis() -> Oracle {
+        let mut o = Oracle::new();
+        o.enroll_agent(F::from(7u64)).unwrap();
+        o.enroll_agent(F::from(8u64)).unwrap();
+        o.validate_genesis().unwrap();
+        assert_eq!(o.global_version(), 0);
+        assert_eq!(o.agent(&F::from(7u64)).unwrap().version, 0);
+        assert_eq!(o.agent(&F::from(8u64)).unwrap().version, 0);
+        o
+    }
+
+    /// Build a witness from an EXPLICIT before/after pair. The snapshots must
+    /// be the same objects used by the caller: `register/revoke` resample the
+    /// aggregate blinding, so re-applying the same event a second time would
+    /// create a different C_Q and break root continuity.
+    fn step(before: &Oracle, after: &Oracle, e: &RegistryEvent) -> (AasmtWitness, Vec<F>) {
+        let w = build_aasmt_witness(before, after, e);
+        let t_old = aasmt_tree_of(before.agent(&e.tag).unwrap());
+        let t_new = aasmt_tree_of(after.agent(&e.tag).unwrap());
+        let inst = w.instance(t_old.root().0, t_new.root().0);
+        (w, inst)
+    }
+
+    /// The core acceptance test: A/B/A/B interleaved updates form one chain.
+    #[test]
+    fn r65b_t1_four_step_interleaved_global_chain() {
+        let o0 = genesis();
+        let tag_a = F::from(7u64);
+        let tag_b = F::from(8u64);
+
+        // Step 1: A REGISTER (GV 0->1, A local 0->1, B unchanged).
+        // The SAME post-state snapshot is reused by the next step; re-applying
+        // the event would resample the blinding and create a different C_Q.
+        let e1 = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
+        let mut o1 = o0.clone();
+        apply_event(&mut o1, &e1);
+        let (w1, i1) = step(&o0, &o1, &e1);
+        assert!(mock_run(&w1, &i1), "step1 honest must pass");
+        assert_eq!((i1[3], i1[4]), (F::from(0u64), F::from(1u64)));
+        assert_eq!(o1.global_version(), 1);
+        assert_eq!(o1.agent(&tag_a).unwrap().version, 1);
+        assert_eq!(o1.agent(&tag_b).unwrap().version, 0);
+        let b_leaf_before = aasmt_agent_leaf_v2(o0.agent(&tag_b).unwrap());
+        let b_leaf_after1 = aasmt_agent_leaf_v2(o1.agent(&tag_b).unwrap());
+        assert_eq!(
+            b_leaf_before, b_leaf_after1,
+            "non-target B leaf must not change"
+        );
+
+        // Step 2: B REGISTER (GV 1->2, B local 0->1, A unchanged).
+        let e2 = ev(EventKind::Register, 1, 20, 8, ACTION_EXPORT, 7, 0);
+        let mut o2 = o1.clone();
+        apply_event(&mut o2, &e2);
+        let (w2, i2) = step(&o1, &o2, &e2);
+        assert!(mock_run(&w2, &i2), "step2 honest must pass");
+        assert_eq!((i2[3], i2[4]), (F::from(1u64), F::from(2u64)));
+        assert_eq!(i2[0], i1[1], "step2 old root must equal step1 new root");
+        assert_eq!(o2.global_version(), 2);
+        assert_eq!(o2.agent(&tag_a).unwrap().version, 1);
+        assert_eq!(o2.agent(&tag_b).unwrap().version, 1);
+        let a_leaf_after1 = aasmt_agent_leaf_v2(o1.agent(&tag_a).unwrap());
+        let a_leaf_after2 = aasmt_agent_leaf_v2(o2.agent(&tag_a).unwrap());
+        assert_eq!(
+            a_leaf_after1, a_leaf_after2,
+            "non-target A leaf must not change"
+        );
+
+        // Step 3: A REVOKE (GV 2->3, A local 1->2, B unchanged).
+        let e3 = ev(EventKind::Revoke, 1, 10, 7, ACTION_EXPORT, 10, 1);
+        let mut o3 = o2.clone();
+        apply_event(&mut o3, &e3);
+        let (w3, i3) = step(&o2, &o3, &e3);
+        assert!(mock_run(&w3, &i3), "step3 honest must pass");
+        assert_eq!((i3[3], i3[4]), (F::from(2u64), F::from(3u64)));
+        assert_eq!(i3[0], i2[1], "step3 old root must equal step2 new root");
+        assert_eq!(o3.global_version(), 3);
+        assert_eq!(o3.agent(&tag_a).unwrap().version, 2);
+        assert_eq!(o3.agent(&tag_b).unwrap().version, 1);
+
+        // Step 4: B REGISTER (GV 3->4, B local 1->2, A unchanged).
+        // Same ACTION as B's first grant, so policy P (per-Agent EXPORT/DELETE
+        // mutual exclusion) still holds; this is the model-P boundary.
+        let e4 = ev(EventKind::Register, 2, 21, 8, ACTION_EXPORT, 5, 1);
+        let mut o4 = o3.clone();
+        apply_event(&mut o4, &e4);
+        let (w4, i4) = step(&o3, &o4, &e4);
+        assert!(mock_run(&w4, &i4), "step4 honest must pass");
+        assert_eq!((i4[3], i4[4]), (F::from(3u64), F::from(4u64)));
+        assert_eq!(i4[0], i3[1], "step4 old root must equal step3 new root");
+        assert_eq!(o4.global_version(), 4);
+        assert_eq!(o4.agent(&tag_a).unwrap().version, 2);
+        assert_eq!(o4.agent(&tag_b).unwrap().version, 2);
+
+        // Host authority: the final published root equals a from-scratch
+        // authoritative V2 rebuild of the final Oracle.
+        assert_eq!(
+            i4[1],
+            aasmt_outer_tree_of_v2(&o4).root(),
+            "final new root must equal authoritative rebuild"
+        );
+        println!("R6.5-B A/B/A/B chain: GV 0->1->2->3->4, local A=2 B=2, root continuous");
+    }
+
+    /// GV public instance [3]/[4] must match the circuit GV witness cell.
+    #[test]
+    fn r65b_t2_gv_instance_witness_mismatch_rejected() {
+        let o0 = genesis();
+        let e1 = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
+        let mut o1 = o0.clone();
+        apply_event(&mut o1, &e1);
+        let (w, inst) = step(&o0, &o1, &e1);
+        let mut w_bad = w.clone();
+        w_bad.gv_override = Some((true, F::from(999u64)));
+        let f = mock_err(&w_bad, &inst);
+        assert!(
+            !f.is_empty(),
+            "GV witness != instance [3] must reject: {f:?}"
+        );
+    }
+
+    /// Local version feeding the Agent leaf must be the same cell as the
+    /// arithmetic-gate local version; a divergent leaf version is rejected.
+    #[test]
+    fn r65b_t3_leaf_local_version_mismatch_rejected() {
+        let o0 = genesis();
+        let e1 = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
+        let mut o1 = o0.clone();
+        apply_event(&mut o1, &e1);
+        let (w, inst) = step(&o0, &o1, &e1);
+        let mut w_bad = w.clone();
+        w_bad.leaf_version_override = Some((false, F::from(777u64)));
+        let f = mock_err(&w_bad, &inst);
+        assert!(
+            !f.is_empty(),
+            "leaf local version != arithmetic version must reject: {f:?}"
+        );
+    }
+
+    /// Host-side (no proof): Genesis validation rejects an incoherent roster.
+    #[test]
+    fn r65b_t4_genesis_validation_and_enrol_boundary() {
+        let mut o = Oracle::new();
+        o.enroll_agent(F::from(7u64)).unwrap();
+        assert!(o.validate_genesis().is_ok());
+        // Double enrol must be rejected.
+        assert!(o.enroll_agent(F::from(7u64)).is_err());
+        // Global version not zero at genesis -> rejected.
+        o.global_version = 1;
+        assert!(o.validate_genesis().is_err());
+    }
+
+    /// Host-side: rejected events must not change global/local versions.
+    #[test]
+    fn r65b_t5_rejected_event_leaves_versions_unchanged() {
+        let mut o = genesis();
+        // Duplicate envelope digest check: tampered digest is rejected.
+        let e = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
+        let bad_digest = e.digest() + F::ONE;
+        assert!(o.register(&e, bad_digest).is_err());
+        assert_eq!(o.global_version(), 0);
+        assert_eq!(o.agent(&F::from(7u64)).unwrap().version, 0);
+    }
+
+    // --- R6.5-B mandatory negative matrix: N01..N16 -----------------------
+    // Layer labels in the report are authoritative: MockProver cases prove a
+    // circuit constraint; host/model cases prove a state-machine or authority
+    // boundary that is deliberately NOT delegated to the circuit.
+
+    /// N01: target Agent local version reset (v_new = v_old) must be rejected.
+    #[test]
+    fn r65b_n01_target_local_version_reset_rejected() {
+        let (before, after, event, mut w, _) = honest_step();
+        w.base.version_new = w.base.version_old;
+        let (ro, rn) = step_roots(&before, &after, &event);
+        let inst = w.instance(ro, rn);
+        assert_rejected("N01 local version reset", &w, &inst);
+    }
+
+    /// N02: replacing a NON-target Agent's local version changes its outer
+    /// leaf; the new outer sibling must no longer match the old one.
+    #[test]
+    fn r65b_n02_non_target_local_version_swap_rejected() {
+        let (before, after, event, mut w, _) = honest_step();
+        let tag_b = F::from(8u64);
+        let mut after_bad = after.clone();
+        let b_state = after_bad
+            .agents
+            .values_mut()
+            .find(|s| s.tag == tag_b)
+            .expect("B enrolled");
+        b_state.version = 42;
+        assert_ne!(
+            aasmt_agent_leaf_v2(after.agent(&tag_b).unwrap()),
+            aasmt_agent_leaf_v2(after_bad.agent(&tag_b).unwrap()),
+            "non-target B leaf must change under local-version substitution"
+        );
+        w.outer_new_path = Some(aasmt_outer_tree_of_v2(&after_bad).path_full(&event.tag));
+        let (ro, rn) = step_roots(&before, &after, &event);
+        let inst = w.instance(ro, rn);
+        assert_rejected("N02 non-target local version swap", &w, &inst);
+    }
+
+    /// N03: local u64::MAX cannot increment. Model layer rejects atomically;
+    /// the circuit gate rejects a field-level wrap attempt.
+    #[test]
+    fn r65b_n03_local_version_u64_overflow_rejected() {
+        let mut o = genesis();
+        let tag_a = F::from(7u64);
+        o.agents
+            .values_mut()
+            .find(|s| s.tag == tag_a)
+            .unwrap()
+            .version = u64::MAX;
+        let e = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, u64::MAX);
+        let err = o.register(&e, e.digest()).unwrap_err();
+        assert_eq!(err.reason, "LOCAL_VERSION_OVERFLOW");
+        assert_eq!(o.global_version(), 0);
+        assert_eq!(o.agent(&tag_a).unwrap().version, u64::MAX);
+
+        let (before, after, event, mut w, _) = honest_step();
+        w.base.version_old = u64::MAX;
+        w.base.version_new = 0;
+        let (ro, rn) = step_roots(&before, &after, &event);
+        let inst = w.instance(ro, rn);
+        assert_rejected("N03 local version wrap", &w, &inst);
+    }
+
+    /// N04: GV_new = GV_old must be rejected by the global increment gate.
+    #[test]
+    fn r65b_n04_global_version_not_incremented_rejected() {
+        let (before, after, event, mut w, _) = honest_step();
+        w.global_version_new = w.global_version_old;
+        let (ro, rn) = step_roots(&before, &after, &event);
+        let mut inst = w.instance(ro, rn);
+        inst[4] = F::from(w.global_version_new);
+        assert_rejected("N04 GV not incremented", &w, &inst);
+    }
+
+    /// N05: GV_old+2 skip must be rejected.
+    #[test]
+    fn r65b_n05_global_version_skip_rejected() {
+        let (before, after, event, mut w, _) = honest_step();
+        w.global_version_new = w.global_version_old + 2;
+        let (ro, rn) = step_roots(&before, &after, &event);
+        let mut inst = w.instance(ro, rn);
+        inst[4] = F::from(w.global_version_new);
+        assert_rejected("N05 GV skip", &w, &inst);
+    }
+
+    /// N06: a non-canonical / wrapped GV cell (2^64) must be rejected.
+    #[test]
+    fn r65b_n06_global_version_u64_overflow_rejected() {
+        let (before, after, event, mut w, _) = honest_step();
+        let wrapped = F::from(u64::MAX) + F::ONE;
+        w.gv_override = Some((true, wrapped));
+        let (ro, rn) = step_roots(&before, &after, &event);
+        let mut inst = w.instance(ro, rn);
+        inst[3] = wrapped;
+        assert_rejected("N06 GV modular wrap", &w, &inst);
+    }
+
+    /// N09: a self-consistent but host-divergent AASMT root is detectable at
+    /// the authority layer before any proof is accepted.
+    #[test]
+    fn r65b_n09_leaf_aasmt_root_host_rebuild_mismatch() {
+        let (_, _, _, mut w, honest) = honest_step();
+        w.inner_old_path[0].0 += F::ONE;
+        let (ro, rn) = fold_witness_roots(&w);
+        let inst = w.instance(ro, rn);
+        assert_ne!(
+            inst[0], honest[0],
+            "host must detect an AASMT root that diverges from authoritative rebuild"
+        );
+    }
+
+    /// N10: a C_Q opening that disagrees with the instance / Agent leaf must
+    /// be rejected.
+    #[test]
+    fn r65b_n10_leaf_cq_opening_mismatch_rejected() {
+        let (_, _, _, mut w, inst) = honest_step();
+        w.cq_blinding_override = Some((true, F::from(4242u64)));
+        assert_rejected("N10 C_Q opening mismatch", &w, &inst);
+    }
+
+    /// N11: changing a non-target Agent's state changes outer siblings at one
+    /// or more levels; the B.1 equality gate is the rejecting layer.
+    #[test]
+    fn r65b_n11_non_target_sibling_tamper_detected() {
+        let (_, after, event, _, _) = honest_step();
+        let tag_b = F::from(8u64);
+        let mut after_bad = after.clone();
+        after_bad
+            .agents
+            .values_mut()
+            .find(|s| s.tag == tag_b)
+            .unwrap()
+            .aggregate
+            .c_e = 1;
+        let good = aasmt_outer_tree_of_v2(&after).path_full(&event.tag);
+        let bad = aasmt_outer_tree_of_v2(&after_bad).path_full(&event.tag);
+        let changed = good
+            .iter()
+            .zip(bad.iter())
+            .filter(|(g, b)| g.0 != b.0)
+            .count();
+        assert!(changed > 0, "non-target sibling must change: {changed}");
+    }
+
+    /// N12: a target new state that violates policy P is rejected by the model
+    /// before any version advances.
+    #[test]
+    fn r65b_n12_target_policy_violation_rejected() {
+        let mut o = genesis();
+        let tag_a = F::from(7u64);
+        let first = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 60, 0);
+        o.register(&first, first.digest()).unwrap();
+        let before = o.clone();
+        let second = ev(EventKind::Register, 2, 10, 7, ACTION_EXPORT, 60, 1);
+        let err = o.register(&second, second.digest()).unwrap_err();
+        assert_eq!(err.reason, "POLICY_VIOLATION");
+        assert_eq!(o.global_version(), before.global_version());
+        assert_eq!(
+            o.agent(&tag_a).unwrap().version,
+            before.agent(&tag_a).unwrap().version
+        );
+        assert_eq!(o.agent(&tag_a).unwrap().records.len(), 1);
+    }
+
+    /// N13: Genesis validation rejects an Agent whose own policy is false.
+    #[test]
+    fn r65b_n13_genesis_policy_violation_rejected() {
+        let mut o = genesis();
+        let tag = o.agents.values().next().unwrap().tag;
+        {
+            let state = o.agents.values_mut().next().unwrap();
+            state.records = vec![
+                GrantRecord {
+                    id: F::from(1u64),
+                    issuer: F::from(10u64),
+                    tag,
+                    action: ACTION_EXPORT,
+                    budget: 10,
+                    epoch: 0,
+                    status: STATUS_ACTIVE,
+                },
+                GrantRecord {
+                    id: F::from(2u64),
+                    issuer: F::from(10u64),
+                    tag,
+                    action: ACTION_DELETE,
+                    budget: 10,
+                    epoch: 0,
+                    status: STATUS_ACTIVE,
+                },
+            ];
+        }
+        // Make the aggregate CONSISTENT with records; only policy P is false.
+        let agg = o.recompute_aggregate(&tag);
+        assert!(!agg.policy_holds());
+        o.agents.values_mut().next().unwrap().aggregate = agg;
+        assert_eq!(
+            o.validate_genesis().unwrap_err().reason,
+            "GENESIS_POLICY_VIOLATION"
+        );
+    }
+
+    /// N14: Genesis validation rejects an aggregate not recomputed from records.
+    #[test]
+    fn r65b_n14_genesis_aggregate_mismatch_rejected() {
+        let mut o = genesis();
+        let state = o.agents.values_mut().next().unwrap();
+        state.aggregate.c_e = 1;
+        assert_eq!(
+            o.validate_genesis().unwrap_err().reason,
+            "GENESIS_AGGREGATE_MISMATCH"
+        );
+    }
+
+    /// N15: a first-enrolment REGISTER is historically auto-created by the
+    /// model but can NEVER become a proven R6.5-B transition.
+    #[test]
+    fn r65b_n15_unregistered_agent_update_not_proven() {
+        let before = genesis();
+        let mut after = before.clone();
+        let e = ev(EventKind::Register, 9, 10, 9, ACTION_EXPORT, 10, 0);
+        apply_event(&mut after, &e); // model auto-create; not a proof boundary
+        let result = catch_unwind(AssertUnwindSafe(|| {
+            build_aasmt_witness(&before, &after, &e)
+        }));
+        assert!(
+            result.is_err(),
+            "unregistered Agent must not yield an AASMT witness"
+        );
+    }
+
+    /// N16: rejected events leave versions, records and blinding untouched.
+    #[test]
+    fn r65b_n16_rejected_event_leaves_state_unchanged() {
+        let mut o = genesis();
+        let tag_a = F::from(7u64);
+        let e = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
+        let before = o.clone();
+        assert!(o.register(&e, e.digest() + F::ONE).is_err());
+        assert_eq!(o.global_version(), before.global_version());
+        let after_a = o.agent(&tag_a).unwrap();
+        let before_a = before.agent(&tag_a).unwrap();
+        assert_eq!(after_a.version, before_a.version);
+        assert_eq!(after_a.records.len(), before_a.records.len());
+        assert_eq!(after_a.aggregate, before_a.aggregate);
+        assert_eq!(after_a.aggregate_blinding, before_a.aggregate_blinding);
     }
 }
 

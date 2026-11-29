@@ -580,14 +580,14 @@ mod b3_real_chain_tests {
     fn build_chain(tag: u64, genesis_id: u64, n: usize) -> Vec<crate::full_circuit::FullWitness> {
         let mut oracle = Oracle::new();
         let g = reg_event(genesis_id, 10, tag, ACTION_EXPORT, 5, 0);
-        crate::f12::apply_event(&mut oracle, &g);
+        crate::f12::apply_event(&mut oracle, &g).unwrap();
         let mut out = Vec::new();
         for i in 0..n {
             let id = genesis_id + 1 + i as u64;
             let epoch = oracle.agent(&F::from(tag)).unwrap().version;
             let ev = reg_event(id, 10 + (i as u64 % 3), tag, ACTION_EXPORT, 5, epoch);
             let before = oracle.clone();
-            crate::f12::apply_event(&mut oracle, &ev);
+            crate::f12::apply_event(&mut oracle, &ev).unwrap();
             let w = crate::f12::build_witness_for_step(&before, &oracle, &ev);
             out.push(w);
         }

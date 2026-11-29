@@ -1796,10 +1796,11 @@ mod tests {
         apply_event(
             &mut oracle,
             &ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0),
-        );
+        )
+        .unwrap();
         let before = oracle.clone();
         let e = ev(EventKind::Register, 2, 11, 7, ACTION_EXPORT, 5, 1);
-        apply_event(&mut oracle, &e);
+        apply_event(&mut oracle, &e).unwrap();
         let w = build_aasmt_witness(&before, &oracle, &e).unwrap();
         let t0 = aasmt_tree_of(before.agent(&F::from(7u64)).unwrap());
         let t1 = aasmt_tree_of(oracle.agent(&F::from(7u64)).unwrap());
@@ -1812,14 +1813,16 @@ mod tests {
         apply_event(
             &mut oracle,
             &ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0),
-        );
+        )
+        .unwrap();
         apply_event(
             &mut oracle,
             &ev(EventKind::Register, 2, 11, 7, ACTION_EXPORT, 5, 1),
-        );
+        )
+        .unwrap();
         let before = oracle.clone();
         let e = ev(EventKind::Revoke, 1, 10, 7, ACTION_EXPORT, 10, 2);
-        apply_event(&mut oracle, &e);
+        apply_event(&mut oracle, &e).unwrap();
         let w = build_aasmt_witness(&before, &oracle, &e).unwrap();
         let t0 = aasmt_tree_of(before.agent(&F::from(7u64)).unwrap());
         let t1 = aasmt_tree_of(oracle.agent(&F::from(7u64)).unwrap());
@@ -1933,24 +1936,26 @@ mod tests {
         apply_event(
             &mut oracle,
             &ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0),
-        );
+        )
+        .unwrap();
         apply_event(
             &mut oracle,
             &ev(EventKind::Register, 1, 20, 8, ACTION_EXPORT, 10, 0),
-        );
+        )
+        .unwrap();
         let before = oracle.clone();
 
         // A's honest REGISTER transition.
         let e_a = ev(EventKind::Register, 2, 11, 7, ACTION_EXPORT, 5, 1);
         let mut after_a = before.clone();
-        apply_event(&mut after_a, &e_a);
+        apply_event(&mut after_a, &e_a).unwrap();
         let w = build_aasmt_witness(&before, &after_a, &e_a).unwrap();
 
         // B's independent legal REGISTER on a separate branch from `before`;
         // A is untouched here.
         let e_b = ev(EventKind::Register, 2, 21, 8, ACTION_EXPORT, 7, 1);
         let mut after_b = before.clone();
-        apply_event(&mut after_b, &e_b);
+        apply_event(&mut after_b, &e_b).unwrap();
 
         // Real outer-layer divergence: find the highest key bit where A and B
         // differ; at that level A's sibling subtree contains B's leaf.
@@ -2490,7 +2495,7 @@ mod r65b_tests {
         // Duplicate envelope digest check: tampered digest is rejected.
         let e = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
         let bad_digest = e.digest() + F::ONE;
-        assert!(o.register(&e, bad_digest).is_err());
+        assert!(o.register_v2(&e, bad_digest).is_err());
         assert_eq!(o.global_version(), 0);
         assert_eq!(o.agent(&F::from(7u64)).unwrap().version, 0);
     }
@@ -2546,7 +2551,7 @@ mod r65b_tests {
             .unwrap()
             .version = u64::MAX;
         let e = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, u64::MAX);
-        let err = o.register(&e, e.digest()).unwrap_err();
+        let err = o.register_v2(&e, e.digest()).unwrap_err();
         assert_eq!(err.reason, "LOCAL_VERSION_OVERFLOW");
         assert_eq!(o.global_version(), 0);
         assert_eq!(o.agent(&tag_a).unwrap().version, u64::MAX);
@@ -2647,10 +2652,10 @@ mod r65b_tests {
         let mut o = genesis();
         let tag_a = F::from(7u64);
         let first = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 60, 0);
-        o.register(&first, first.digest()).unwrap();
+        o.register_v2(&first, first.digest()).unwrap();
         let before = o.clone();
         let second = ev(EventKind::Register, 2, 10, 7, ACTION_EXPORT, 60, 1);
-        let err = o.register(&second, second.digest()).unwrap_err();
+        let err = o.register_v2(&second, second.digest()).unwrap_err();
         assert_eq!(err.reason, "POLICY_VIOLATION");
         assert_eq!(o.global_version(), before.global_version());
         assert_eq!(
@@ -2721,10 +2726,12 @@ mod r65b_tests {
     /// instead of panicking and can never yield a proven transition.
     #[test]
     fn r65b_n15_unregistered_agent_update_not_proven() {
-        let before = genesis();
+        let before = Oracle::new();
         let mut after = before.clone();
         let e = ev(EventKind::Register, 9, 10, 9, ACTION_EXPORT, 10, 0);
-        apply_event(&mut after, &e); // legacy auto-create; not a proof boundary
+        // Legacy auto-create is only available BEFORE Genesis is sealed; it
+        // still can never become a proven R6.5-B transition.
+        apply_event(&mut after, &e).unwrap();
         let result = build_aasmt_witness(&before, &after, &e);
         assert_eq!(
             result.unwrap_err().reason,
@@ -2740,7 +2747,7 @@ mod r65b_tests {
         let tag_a = F::from(7u64);
         let e = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
         let before = o.clone();
-        assert!(o.register(&e, e.digest() + F::ONE).is_err());
+        assert!(o.register_v2(&e, e.digest() + F::ONE).is_err());
         assert_eq!(o.global_version(), before.global_version());
         let after_a = o.agent(&tag_a).unwrap();
         let before_a = before.agent(&tag_a).unwrap();
@@ -3066,13 +3073,133 @@ mod r65b1_tests {
 
     #[test]
     fn r65b1_t17_witness_builder_returns_error_for_unregistered_agent() {
-        let before = sealed_oracle();
+        let before = Oracle::new();
         let mut after = before.clone();
         let e = ev(EventKind::Register, 9, 10, 9, ACTION_EXPORT, 10, 0);
-        apply_event(&mut after, &e); // legacy auto-create; not a V2 update
+        // Legacy auto-create is unsealed-only and is never a V2 update source.
+        apply_event(&mut after, &e).unwrap();
         assert_eq!(
             build_aasmt_witness(&before, &after, &e).unwrap_err().reason,
             "WITNESS_AGENT_NOT_IN_BEFORE"
         );
+    }
+}
+
+#[cfg(test)]
+mod r65b1_1_tests {
+    use super::tests::ev;
+    use super::*;
+    use crate::f12::{apply_event, apply_event_v2};
+    use crate::model::{EventKind, Oracle, ACTION_EXPORT};
+
+    fn sealed_oracle() -> Oracle {
+        let mut o = Oracle::new();
+        o.enroll_agent(F::from(7u64)).unwrap();
+        o.enroll_agent(F::from(8u64)).unwrap();
+        o.seal_genesis().unwrap();
+        o
+    }
+
+    fn sealed_oracle_with_one_record() -> Oracle {
+        let mut o = sealed_oracle();
+        let e = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
+        apply_event_v2(&mut o, &e).unwrap();
+        o
+    }
+
+    fn assert_full_state_unchanged(before: &Oracle, after: &Oracle) {
+        // Derived PartialEq compares the whole Oracle: roster, records,
+        // aggregate, aggregate_blinding, local versions, global_version and
+        // genesis_sealed. Debug is redacted but equality is not.
+        assert_eq!(before, after);
+    }
+
+    #[test]
+    fn r65b1_1_t01_sealed_legacy_register_enrolled_agent_rejected() {
+        let mut o = sealed_oracle();
+        let e = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
+        let before = o.clone();
+        let err = o.register(&e, e.digest()).unwrap_err();
+        assert_eq!(err.reason, "LEGACY_UPDATE_DISABLED_AFTER_SEAL");
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
+    fn r65b1_1_t02_sealed_legacy_register_new_agent_rejected() {
+        let mut o = sealed_oracle();
+        let e = ev(EventKind::Register, 1, 10, 9, ACTION_EXPORT, 10, 0);
+        let before = o.clone();
+        let err = o.register(&e, e.digest()).unwrap_err();
+        assert_eq!(err.reason, "LEGACY_UPDATE_DISABLED_AFTER_SEAL");
+        assert!(o.agent(&F::from(9u64)).is_none());
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
+    fn r65b1_1_t03_sealed_legacy_revoke_existing_record_rejected() {
+        let mut o = sealed_oracle_with_one_record();
+        let e = ev(EventKind::Revoke, 1, 10, 7, ACTION_EXPORT, 10, 1);
+        let old = o.record_commitment(&e.tag, &e.id).unwrap();
+        let before = o.clone();
+        let err = o.revoke(&e, e.digest(), old).unwrap_err();
+        assert_eq!(err.reason, "LEGACY_UPDATE_DISABLED_AFTER_SEAL");
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
+    fn r65b1_1_t04_sealed_legacy_apply_event_register_returns_error() {
+        let mut o = sealed_oracle();
+        let e = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
+        let before = o.clone();
+        let err = apply_event(&mut o, &e).unwrap_err();
+        assert_eq!(err.reason, "LEGACY_UPDATE_DISABLED_AFTER_SEAL");
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
+    fn r65b1_1_t05_sealed_legacy_apply_event_revoke_returns_error() {
+        let mut o = sealed_oracle_with_one_record();
+        let e = ev(EventKind::Revoke, 1, 10, 7, ACTION_EXPORT, 10, 1);
+        let before = o.clone();
+        let err = apply_event(&mut o, &e).unwrap_err();
+        assert_eq!(err.reason, "LEGACY_UPDATE_DISABLED_AFTER_SEAL");
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
+    fn r65b1_1_t06_preseal_legacy_register_still_works() {
+        let mut o = Oracle::new();
+        let e = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
+        o.register(&e, e.digest()).unwrap();
+        assert!(!o.genesis_sealed());
+        assert_eq!(o.global_version(), 1);
+        let st = o.agent(&F::from(7u64)).unwrap();
+        assert_eq!(st.version, 1);
+        assert_eq!(st.records.len(), 1);
+        assert_eq!(st.aggregate.c_e, 1);
+    }
+
+    #[test]
+    fn r65b1_1_t07_preseal_legacy_revoke_still_works() {
+        let mut o = Oracle::new();
+        apply_event(
+            &mut o,
+            &ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0),
+        )
+        .unwrap();
+        apply_event(
+            &mut o,
+            &ev(EventKind::Register, 2, 11, 7, ACTION_EXPORT, 5, 1),
+        )
+        .unwrap();
+        let old = o.record_commitment(&F::from(7u64), &F::from(1u64)).unwrap();
+        let e = ev(EventKind::Revoke, 1, 10, 7, ACTION_EXPORT, 10, 2);
+        o.revoke(&e, e.digest(), old).unwrap();
+        assert!(!o.genesis_sealed());
+        assert_eq!(o.global_version(), 3);
+        let st = o.agent(&F::from(7u64)).unwrap();
+        assert_eq!(st.version, 3);
+        assert_eq!(st.records[0].status, crate::model::STATUS_REVOKED);
+        assert_eq!(st.aggregate.c_r, 1);
     }
 }

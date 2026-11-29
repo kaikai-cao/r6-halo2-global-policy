@@ -226,11 +226,27 @@ impl ModelError {
 /// accepted REGISTER/REVOKE regardless of which Agent is the target, so a
 /// cross-Agent interleaved sequence forms one continuous chain. The Agent's
 /// own `version` remains a separate per-Agent local version.
+///
+/// R6.5-B.1.1 API boundary: `agents` and `global_version` are crate-visible
+/// only. External callers cannot mutate the roster or the global version
+/// directly; they must use the sealed-Genesis V2 transition API.
+///
+/// ```compile_fail
+/// use r6f_halo2_state_transition::model::Oracle;
+/// let mut o = Oracle::new();
+/// o.agents.clear();
+/// ```
+///
+/// ```compile_fail
+/// use r6f_halo2_state_transition::model::Oracle;
+/// let mut o = Oracle::new();
+/// o.global_version = 99;
+/// ```
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Oracle {
-    pub agents: HashMap<String, AgentState>,
+    pub(crate) agents: HashMap<String, AgentState>,
     /// System-wide monotonic version. 0 at Genesis; +1 per accepted update.
-    pub global_version: u64,
+    pub(crate) global_version: u64,
     /// R6.5-B.1: explicit Genesis boundary. Once sealed, the roster is fixed
     /// and only the strict V2 update API may advance this Oracle.
     genesis_sealed: bool,
@@ -268,6 +284,25 @@ impl Oracle {
 
     pub fn global_version(&self) -> u64 {
         self.global_version
+    }
+
+    /// R6.5-B.1.1 diagnostic-only blinding override for legacy benchmarks.
+    ///
+    /// This is NOT a state transition. It rejects once Genesis is sealed,
+    /// returns no mutable reference, and cannot change the roster, records,
+    /// aggregate, local version or global version. It exists solely so
+    /// external diagnostic binaries can pin an unsealed legacy Oracle's
+    /// aggregate blinding without reaching into `Oracle` fields directly.
+    pub fn set_diagnostic_blinding(&mut self, tag: F, value: F) -> Result<(), ModelError> {
+        if self.genesis_sealed {
+            return Err(ModelError::new("LEGACY_UPDATE_DISABLED_AFTER_SEAL"));
+        }
+        let state = self
+            .agents
+            .get_mut(&Self::key(&tag))
+            .ok_or_else(|| ModelError::new("AGENT_NOT_FOUND"))?;
+        state.aggregate_blinding = value;
+        Ok(())
     }
 
     /// R6.5-B.1: whether the trusted Genesis roster has been sealed.
@@ -412,6 +447,12 @@ impl Oracle {
         event: &RegistryEvent,
         certified_digest: F,
     ) -> Result<F, ModelError> {
+        // R6.5-B.1.1: Legacy updates are disabled once Genesis is sealed.
+        // This check MUST precede every business check and every mutation,
+        // including the historical auto-create path below.
+        if self.genesis_sealed {
+            return Err(ModelError::new("LEGACY_UPDATE_DISABLED_AFTER_SEAL"));
+        }
         if event.kind != EventKind::Register {
             return Err(ModelError::new("EVENT_KIND"));
         }
@@ -509,6 +550,11 @@ impl Oracle {
         certified_digest: F,
         expected_old_leaf: F,
     ) -> Result<F, ModelError> {
+        // R6.5-B.1.1: same sealed-Genesis gate as `register`, checked before
+        // any lookup, aggregate change, blinding refresh or version advance.
+        if self.genesis_sealed {
+            return Err(ModelError::new("LEGACY_UPDATE_DISABLED_AFTER_SEAL"));
+        }
         if event.kind != EventKind::Revoke {
             return Err(ModelError::new("EVENT_KIND"));
         }

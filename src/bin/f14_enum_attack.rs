@@ -28,7 +28,7 @@ fn main() {
     // Confirm the attack still has exactly the public inputs it had in F1.3.
     let before = oracle.clone();
     let next = reg_event(2, 11, 7, ACTION_EXPORT, 10, 1);
-    apply_event(&mut oracle, &next);
+    apply_event(&mut oracle, &next).unwrap();
     let witness = build_witness_for_step(&before, &oracle, &next);
     let instance = witness.instance();
     assert_eq!(instance.len(), 7);

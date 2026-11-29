@@ -102,29 +102,26 @@ pub fn aasmt_agent_leaf_v2(agent: &crate::model::AgentState) -> F {
     agent_leaf_v2(inner_root, cq, F::from(agent.version))
 }
 
-/// Apply a certified event to an Oracle. REVOKE is bound to the exact stored
-/// ACTIVE record commitment (same rule as the F1.1 circuit).
-pub fn apply_event(oracle: &mut Oracle, event: &RegistryEvent) {
+/// Apply a certified event to an Oracle through the LEGACY state machine.
+/// REVOKE is bound to the exact stored record commitment (same rule as the
+/// F1.1 circuit).
+///
+/// R6.5-B.1.1: this helper now propagates checkable errors instead of turning
+/// normal business rejections into panics. After Genesis is sealed, the
+/// underlying `register()` / `revoke()` return
+/// `LEGACY_UPDATE_DISABLED_AFTER_SEAL`; use `apply_event_v2()` for sealed
+/// transitions.
+pub fn apply_event(oracle: &mut Oracle, event: &RegistryEvent) -> Result<(), ModelError> {
     match event.kind {
         EventKind::Register => {
-            oracle
-                .register(event, event.digest())
-                .expect("register must be accepted");
+            oracle.register(event, event.digest())?;
         }
         EventKind::Revoke => {
-            let old = oracle
-                .agent(&event.tag)
-                .expect("agent exists")
-                .records
-                .iter()
-                .find(|r| r.id == event.id && r.tag == event.tag)
-                .expect("record exists")
-                .commitment();
-            oracle
-                .revoke(event, event.digest(), old)
-                .expect("revoke must be accepted");
+            let old = oracle.record_commitment(&event.tag, &event.id)?;
+            oracle.revoke(event, event.digest(), old)?;
         }
     }
+    Ok(())
 }
 
 /// R6.5-B.1 strict update helper. Uses only the sealed-Genesis V2 API and
@@ -483,7 +480,7 @@ pub fn build_f12_sequence() -> Vec<SeqStep> {
 
     // Genesis: host-side initialization (NOT a circuit-proven transition).
     let genesis = mk_event(EventKind::Register, 1, 10, TAG, 5, 0);
-    apply_event(&mut oracle, &genesis);
+    apply_event(&mut oracle, &genesis).expect("F12 genesis must be valid");
 
     // (id, kind, issuer) for steps 1..=21.
     use EventKind::{Register, Revoke};
@@ -519,7 +516,7 @@ pub fn build_f12_sequence() -> Vec<SeqStep> {
         let epoch = agent.version;
         let event = mk_event(kind, id, issuer, TAG, 5, epoch);
         let before = oracle.clone();
-        apply_event(&mut oracle, &event);
+        apply_event(&mut oracle, &event).expect("F12 sequence step must be valid");
         let witness = build_witness_for_step(&before, &oracle, &event);
         let after_state = oracle.agent(&tag_f).unwrap();
         let agg = after_state.aggregate;
@@ -660,7 +657,7 @@ mod correctness_tests {
         {
             let mut o = Oracle::new();
             let a = reg_event(1, 10, 7, ACTION_EXPORT, 10, 0);
-            apply_event(&mut o, &a);
+            apply_event(&mut o, &a).unwrap();
             let b = reg_event(2, 11, 7, ACTION_DELETE, 10, 1);
             let err = o.register(&b, b.digest()).unwrap_err();
             assert_eq!(err.reason, "POLICY_VIOLATION");
@@ -670,7 +667,7 @@ mod correctness_tests {
             let mut o = Oracle::new();
             for i in 0..10u64 {
                 let e = reg_event(i + 1, 10 + (i % 3), 7, ACTION_EXPORT, 10, i);
-                apply_event(&mut o, &e);
+                apply_event(&mut o, &e).unwrap();
             }
             let st = o.agent(&F::from(7u64)).unwrap();
             assert_eq!(st.aggregate.b, BUDGET_MAX);
@@ -681,7 +678,7 @@ mod correctness_tests {
             let mut o = Oracle::new();
             for i in 0..10u64 {
                 let e = reg_event(i + 1, 10, 7, ACTION_EXPORT, 10, i);
-                apply_event(&mut o, &e);
+                apply_event(&mut o, &e).unwrap();
             }
             let over = reg_event(11, 10, 7, ACTION_EXPORT, 1, 10);
             let err = o.register(&over, over.digest()).unwrap_err();
@@ -690,8 +687,8 @@ mod correctness_tests {
         // 4) revoke reduces budget correctly
         {
             let mut o = Oracle::new();
-            apply_event(&mut o, &reg_event(1, 10, 7, ACTION_EXPORT, 30, 0));
-            apply_event(&mut o, &reg_event(2, 11, 7, ACTION_EXPORT, 20, 1));
+            apply_event(&mut o, &reg_event(1, 10, 7, ACTION_EXPORT, 30, 0)).unwrap();
+            apply_event(&mut o, &reg_event(2, 11, 7, ACTION_EXPORT, 20, 1)).unwrap();
             assert_eq!(o.agent(&F::from(7u64)).unwrap().aggregate.b, 50);
             let old = o.agent(&F::from(7u64)).unwrap().records[0].commitment();
             let rev = revoke_event(1, 10, 7, ACTION_EXPORT, 30, 2);
@@ -701,7 +698,7 @@ mod correctness_tests {
         // 5) tombstone still occupies grant_id
         {
             let mut o = Oracle::new();
-            apply_event(&mut o, &reg_event(1, 10, 7, ACTION_EXPORT, 10, 0));
+            apply_event(&mut o, &reg_event(1, 10, 7, ACTION_EXPORT, 10, 0)).unwrap();
             let old = o.agent(&F::from(7u64)).unwrap().records[0].commitment();
             let rev = revoke_event(1, 10, 7, ACTION_EXPORT, 10, 1);
             o.revoke(&rev, rev.digest(), old).unwrap();
@@ -723,7 +720,7 @@ mod correctness_tests {
             // Genesis for each agent (host-side).
             for (j, &t) in tags.iter().enumerate() {
                 let e = reg_event(1, 10 + j as u64, t, ACTION_EXPORT, 5, 0);
-                apply_event(&mut o, &e);
+                apply_event(&mut o, &e).unwrap();
             }
             // One transition per agent, twice around (2 tags => 4 steps, 4 tags => 8).
             for round in 0..2u64 {
@@ -736,7 +733,7 @@ mod correctness_tests {
                     let epoch = o.agent(&F::from(t)).unwrap().version;
                     let e = reg_event(id, 10 + j as u64, t, ACTION_EXPORT, 5, epoch);
                     let before = o.clone();
-                    apply_event(&mut o, &e);
+                    apply_event(&mut o, &e).unwrap();
                     let w = build_witness_for_step(&before, &o, &e);
                     let cc = check_incremental_vs_rebuild(&before, &o, &w, F::from(t));
                     assert!(
@@ -807,7 +804,7 @@ mod correctness_tests {
         assert!(empty.agent(&F::from(7u64)).is_none());
         // host-side initialization is allowed and becomes the chain start
         let mut o = empty;
-        apply_event(&mut o, &e);
+        apply_event(&mut o, &e).unwrap();
         assert!(o.agent(&F::from(7u64)).is_some());
     }
 

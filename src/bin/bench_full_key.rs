@@ -17,7 +17,6 @@ use pasta_curves::{pallas::Base as F, vesta};
 use rand::{rngs::StdRng, SeedableRng};
 
 use r6f_halo2_state_transition::f12::{apply_event, build_full_key_witness_for_step};
-use r6f_halo2_state_transition::field::field_to_hex;
 use r6f_halo2_state_transition::full_key_circuit::{FullKeyCircuit, FullKeyWitness};
 use r6f_halo2_state_transition::model::{reg_event, revoke_event, Oracle, ACTION_EXPORT};
 
@@ -27,8 +26,8 @@ const K: u32 = 17;
 const KEY_DEPTH: usize = 256;
 
 fn fix_blinding(o: &mut Oracle, tag: F, value: u64) {
-    let key = field_to_hex(&tag);
-    o.agents.get_mut(&key).unwrap().aggregate_blinding = F::from(value);
+    o.set_diagnostic_blinding(tag, F::from(value))
+        .expect("legacy diagnostic Oracle must be unsealed");
 }
 
 fn register_witness() -> FullKeyWitness {
@@ -39,7 +38,7 @@ fn register_witness() -> FullKeyWitness {
     let epoch = o0.agent(&F::from(7u64)).unwrap().version;
     let e2 = reg_event(2, 11, 7, ACTION_EXPORT, 5, epoch);
     let before = o0.clone();
-    apply_event(&mut o0, &e2);
+    apply_event(&mut o0, &e2).unwrap();
     fix_blinding(&mut o0, F::from(7u64), 222);
     build_full_key_witness_for_step(&before, &o0, &e2)
 }
@@ -51,7 +50,7 @@ fn revoke_witness() -> FullKeyWitness {
     fix_blinding(&mut o0, F::from(7u64), 111);
     let rev = revoke_event(1, 10, 7, ACTION_EXPORT, 5, 1);
     let before = o0.clone();
-    apply_event(&mut o0, &rev);
+    apply_event(&mut o0, &rev).unwrap();
     fix_blinding(&mut o0, F::from(7u64), 222);
     build_full_key_witness_for_step(&before, &o0, &rev)
 }

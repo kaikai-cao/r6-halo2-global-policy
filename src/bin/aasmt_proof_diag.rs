@@ -222,18 +222,21 @@ fn scenario(revoke: bool) -> (AasmtWitness, Vec<F>) {
     apply_event(
         &mut oracle,
         &ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0),
-    );
+    )
+    .unwrap();
     if revoke {
         apply_event(
             &mut oracle,
             &ev(EventKind::Register, 2, 11, 7, ACTION_EXPORT, 5, 1),
-        );
+        )
+        .unwrap();
     }
     // B: one legal grant, present in BOTH old and new states, never updated.
     apply_event(
         &mut oracle,
         &ev(EventKind::Register, 1, 20, 8, ACTION_EXPORT, 10, 0),
-    );
+    )
+    .unwrap();
     let before = oracle.clone();
 
     let event = if revoke {
@@ -241,7 +244,7 @@ fn scenario(revoke: bool) -> (AasmtWitness, Vec<F>) {
     } else {
         ev(EventKind::Register, 2, 11, 7, ACTION_EXPORT, 5, 1)
     };
-    apply_event(&mut oracle, &event);
+    apply_event(&mut oracle, &event).unwrap();
     let w = build_aasmt_witness(&before, &oracle, &event)
         .expect("diagnostic scenario must build a witness");
 
@@ -271,12 +274,14 @@ fn scenario(revoke: bool) -> (AasmtWitness, Vec<F>) {
     apply_event(
         &mut only_a,
         &ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0),
-    );
+    )
+    .unwrap();
     if revoke {
         apply_event(
             &mut only_a,
             &ev(EventKind::Register, 2, 11, 7, ACTION_EXPORT, 5, 1),
-        );
+        )
+        .unwrap();
     }
     let path_a_only = full_outer_tree_of(&only_a).path_full(&tag_a);
     let changed_levels: Vec<usize> = (0..w.base.outer_path.len())

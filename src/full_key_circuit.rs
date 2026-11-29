@@ -1140,7 +1140,7 @@ mod tests {
         let epoch = o0.agent(&F::from(tag)).unwrap().version;
         let e2 = reg_event(event_id, 11, tag, ACTION_EXPORT, 5, epoch);
         let before = o0.clone();
-        crate::f12::apply_event(&mut o0, &e2);
+        crate::f12::apply_event(&mut o0, &e2).unwrap();
         fix_blinding(&mut o0, F::from(tag), 222);
         crate::f12::build_full_key_witness_for_step(&before, &o0, &e2)
     }
@@ -1152,7 +1152,7 @@ mod tests {
         fix_blinding(&mut o0, F::from(7u64), 111);
         let rev = revoke_event(1, 10, 7, ACTION_EXPORT, 10, 1);
         let before = o0.clone();
-        crate::f12::apply_event(&mut o0, &rev);
+        crate::f12::apply_event(&mut o0, &rev).unwrap();
         fix_blinding(&mut o0, F::from(7u64), 222);
         crate::f12::build_full_key_witness_for_step(&before, &o0, &rev)
     }
@@ -1287,7 +1287,7 @@ mod tests {
             epoch: 1,
         };
         let before = o0.clone();
-        crate::f12::apply_event(&mut o0, &e1);
+        crate::f12::apply_event(&mut o0, &e1).unwrap();
         fix_blinding(&mut o0, big_tag, 222);
         let w = crate::f12::build_full_key_witness_for_step(&before, &o0, &e1);
         assert!(mock_ok(&w));
@@ -1326,13 +1326,13 @@ mod tests {
 
         let e1 = reg_event(1, 10, 1, ACTION_EXPORT, 5, 0);
         let mut s1 = s0.clone();
-        crate::f12::apply_event(&mut s1, &e1);
+        crate::f12::apply_event(&mut s1, &e1).unwrap();
         fix_blinding(&mut s1, F::from(1u64), 111);
         let w1 = crate::f12::build_full_key_witness_for_step(&s0, &s1, &e1);
 
         let e2 = reg_event(17, 11, 17, ACTION_EXPORT, 5, 0);
         let mut s2 = s1.clone();
-        crate::f12::apply_event(&mut s2, &e2);
+        crate::f12::apply_event(&mut s2, &e2).unwrap();
         fix_blinding(&mut s2, F::from(17u64), 222);
         let w2 = crate::f12::build_full_key_witness_for_step(&s1, &s2, &e2);
         (s_empty, s0, s1, s2, w1, w2)
@@ -1540,7 +1540,7 @@ mod tests {
         let epoch = o0.agent(&F::from(tag)).unwrap().version;
         let e2 = reg_event(event_id, 11, tag, crate::model::ACTION_DELETE, 5, epoch);
         let before = o0.clone();
-        crate::f12::apply_event(&mut o0, &e2);
+        crate::f12::apply_event(&mut o0, &e2).unwrap();
         fix_blinding(&mut o0, F::from(tag), 222);
         crate::f12::build_full_key_witness_for_step(&before, &o0, &e2)
     }

@@ -1,0 +1,528 @@
+   Compiling r6f-halo2-state-transition v0.1.0 (D:\Research\r6-halo2-global-policy)
+warning: error deleting lock file for incremental compilation session directory `\\?\D:\Research\r6-halo2-global-policy\target\debug\incremental\r6f_halo2_state_transition-10xvjv6gaydpk\s-hol09qpnii-1pljvvl.lock`: 拒绝访问。 (os error 5)
+
+warning: unused import: `PrimeField`
+  --> src\aasmt.rs:17:17
+   |
+17 | use ff::{Field, PrimeField};
+   |                 ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Fixed`
+  --> src\agg_circuit.rs:17:84
+   |
+17 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: unused import: `Fixed`
+  --> src\transition_circuit.rs:29:84
+   |
+29 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: variable does not need to be mutable
+   --> src\aasmt_circuit.rs:988:17
+    |
+988 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+    |                 ----^
+    |                 |
+    |                 help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src\aasmt_circuit.rs:1002:17
+     |
+1002 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+
+warning: unused variable: `g`
+    --> src\aasmt_circuit.rs:1002:17
+     |
+1002 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `g`
+   --> src\aasmt_circuit.rs:988:17
+    |
+988 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+    |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `old_hash`
+    --> src\aasmt_circuit.rs:1281:13
+     |
+1281 |             old_hash,
+     |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_old_hash`
+
+warning: fields `wn` and `input` are never read
+   --> src\aasmt_circuit.rs:215:5
+    |
+183 | pub struct AasmtConfig {
+    |            ----------- fields in this struct
+...
+215 |     wn: [Column<Advice>; 3],
+    |     ^^
+216 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `AasmtConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `root_cell`, `input`, and `const_col` are never read
+   --> src\full_circuit.rs:287:5
+    |
+254 | pub struct FullConfig {
+    |            ---------- fields in this struct
+...
+287 |     root_cell: Column<Advice>,
+    |     ^^^^^^^^^
+288 |     input: Column<Advice>,
+    |     ^^^^^
+289 |     const_col: Column<Fixed>,
+    |     ^^^^^^^^^
+    |
+    = note: `FullConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: field `input` is never read
+   --> src\full_key_circuit.rs:230:5
+    |
+198 | pub struct FullKeyConfig {
+    |            ------------- field in this struct
+...
+230 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `FullKeyConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: function `node_hash` is never used
+  --> src\path_circuit.rs:33:4
+   |
+33 | fn node_hash(left: F, right: F) -> F {
+   |    ^^^^^^^^^
+
+warning: field `input` is never read
+   --> src\transition_circuit.rs:258:5
+    |
+235 | pub struct StepConfig {
+    |            ---------- field in this struct
+...
+258 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `StepConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: `r6f-halo2-state-transition` (lib test) generated 14 warnings (run `cargo fix --lib -p r6f-halo2-state-transition --tests` to apply 8 suggestions)
+warning: error deleting lock file for incremental compilation session directory `\\?\D:\Research\r6-halo2-global-policy\target\debug\incremental\r6f_halo2_state_transition-2re21iuswp17n\s-hokfs3ykl2-0eayyfu.lock`: 拒绝访问。 (os error 5)
+
+warning: unused imports: `Fixed` and `dev::MockProver`
+  --> src\agg_circuit.rs:15:5
+   |
+15 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+16 |     plonk::{
+17 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: unused import: `ACTION_DELETE`
+  --> src\agg_circuit.rs:24:20
+   |
+24 | use crate::model::{ACTION_DELETE, ACTION_EXPORT, BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED};
+   |                    ^^^^^^^^^^^^^
+
+warning: unused import: `reg_event`
+  --> src\f12.rs:24:5
+   |
+24 |     reg_event, AgentState, Aggregate, EventKind, ModelError, Oracle, RegistryEvent, ACTION_EXPORT,
+   |     ^^^^^^^^^
+
+warning: unused import: `dev::MockProver`
+  --> src\full_circuit.rs:28:5
+   |
+28 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+
+warning: unused import: `field_to_hex`
+  --> src\full_circuit.rs:37:60
+   |
+37 | use crate::field::{d_aggregate, d_event, d_node, d_record, field_to_hex, poseidon};
+   |                                                            ^^^^^^^^^^^^
+
+warning: unused import: `dev::MockProver`
+  --> src\path_circuit.rs:19:5
+   |
+19 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+
+warning: unused import: `crate::smt::SparseMerkleTree`
+  --> src\path_circuit.rs:29:5
+   |
+29 | use crate::smt::SparseMerkleTree;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `Fixed` and `dev::MockProver`
+  --> src\transition_circuit.rs:27:5
+   |
+27 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+28 |     plonk::{
+29 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: unused import: `ACTION_EXPORT`
+  --> src\transition_circuit.rs:38:44
+   |
+38 |     Aggregate, GrantRecord, RegistryEvent, ACTION_EXPORT, BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED,
+   |                                            ^^^^^^^^^^^^^
+
+warning: function `witness_register` is never used
+   --> src\agg_circuit.rs:321:4
+    |
+321 | fn witness_register(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `instance_of` is never used
+   --> src\agg_circuit.rs:350:4
+    |
+350 | fn instance_of(w: &AggWitness) -> Vec<Vec<F>> {
+    |    ^^^^^^^^^^^
+
+warning: constant `PALLAS_P_LE` is never used
+  --> src\full_key_circuit.rs:49:7
+   |
+49 | const PALLAS_P_LE: [u8; 32] = [
+   |       ^^^^^^^^^^^
+
+warning: `r6f-halo2-state-transition` (lib) generated 24 warnings (11 duplicates) (run `cargo fix --lib -p r6f-halo2-state-transition` to apply 9 suggestions)
+warning: error deleting lock file for incremental compilation session directory `\\?\D:\Research\r6-halo2-global-policy\target\debug\incremental\f13_enum_attack-0sg3qztx6yfoy\s-hokfs705m9-1jm744s.lock`: 拒绝访问。 (os error 5)
+
+warning: error deleting lock file for incremental compilation session directory `\\?\D:\Research\r6-halo2-global-policy\target\debug\incremental\f12_chain-20a1klji5y0f3\s-hokfs70lqu-0s1ussa.lock`: 拒绝访问。 (os error 5)
+
+warning: error deleting lock file for incremental compilation session directory `\\?\D:\Research\r6-halo2-global-policy\target\debug\incremental\f14_enum_attack-3tjprxb3b0xyv\s-hokfs705i6-1wud04l.lock`: 拒绝访问。 (os error 5)
+
+warning: error deleting lock file for incremental compilation session directory `\\?\D:\Research\r6-halo2-global-policy\target\debug\incremental\bench-0ve5kcpo7x0p1\s-hokfs709sy-084wql0.lock`: 拒绝访问。 (os error 5)
+
+warning: error deleting lock file for incremental compilation session directory `\\?\D:\Research\r6-halo2-global-policy\target\debug\incremental\bench_f12-20o0u3mjwhmzb\s-hokfs70kgr-0cb4r7u.lock`: 拒绝访问。 (os error 5)
+
+warning: error deleting lock file for incremental compilation session directory `\\?\D:\Research\r6-halo2-global-policy\target\debug\incremental\bench_full_key-1oi0f2isjubmn\s-hokfs70fj9-1ypgsri.lock`: 拒绝访问。 (os error 5)
+
+warning: unused import: `ff::Field`
+ --> src\bin\bench.rs:3:5
+  |
+3 | use ff::Field;
+  |     ^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `r6f-halo2-state-transition` (bin "f13_enum_attack" test) generated 1 warning
+warning: `r6f-halo2-state-transition` (bin "f12_chain" test) generated 1 warning
+warning: `r6f-halo2-state-transition` (bin "f14_enum_attack" test) generated 1 warning
+warning: `r6f-halo2-state-transition` (bin "bench_full_key" test) generated 1 warning
+warning: `r6f-halo2-state-transition` (bin "bench_f12" test) generated 1 warning
+warning: `r6f-halo2-state-transition` (bin "bench" test) generated 2 warnings (run `cargo fix --bin "bench" -p r6f-halo2-state-transition --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 12.58s
+     Running unittests src\lib.rs (target\debug\deps\r6f_halo2_state_transition-3815899058be7884.exe)
+
+running 201 tests
+test aasmt::tests::d_aasmt_tag_is_distinct_from_legacy_node_tag ... ok
+test aasmt::tests::empty_tree_summary_is_zero_and_root_is_stable ... ok
+test aasmt::tests::path_fold_matches_root_after_insert ... ok
+test aasmt::tests::two_leaves_summary_is_componentwise_sum ... ok
+test aasmt_circuit::d_real_proof_tests::d_t4_k17_register_real_proof ... ignored, expensive K=17 real proof; run explicitly in release mode
+test aasmt_circuit::d_real_proof_tests::d_t5_k18_register_real_proof ... ignored, expensive K=18 real proof; run explicitly in release mode
+test aasmt_circuit::d_real_proof_tests::d_t6_k18_revoke_real_proof ... ignored, expensive K=18 real proof; run explicitly in release mode
+test aasmt_circuit::r65b1_tests::r65b1_t01_enroll_before_seal_allowed ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t02_enroll_after_seal_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t03_enroll_after_global_version_moved_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t04_seal_preserves_global_version ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t05_unsealed_v2_register_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t06_unregistered_v2_register_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t07_failed_register_does_not_create_agent ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t08_epoch_error_does_not_change_state ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t09_global_version_overflow_does_not_change_state ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t10_malformed_genesis_action_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t11_malformed_genesis_status_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t12_malformed_genesis_budget_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t13_malformed_genesis_epoch_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t14_genesis_record_status_vocabulary_is_revoked ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t15_tag_key_mismatch_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t16_seal_after_global_version_moved_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t17_witness_builder_returns_error_for_unregistered_agent ... ok
+test aasmt_circuit::r65b_tests::r65b_n01_target_local_version_reset_rejected ... ok
+test aasmt_circuit::r65b_tests::r65b_n02_non_target_local_version_swap_rejected ... ok
+test aasmt_circuit::r65b_tests::r65b_n03_local_version_u64_overflow_rejected ... ok
+test aasmt_circuit::r65b_tests::r65b_n04_global_version_not_incremented_rejected ... ok
+test aasmt_circuit::r65b_tests::r65b_n05_global_version_skip_rejected ... ok
+test aasmt_circuit::r65b_tests::r65b_n06_global_version_u64_overflow_rejected ... ok
+test aasmt_circuit::r65b_tests::r65b_n09_leaf_aasmt_root_host_rebuild_mismatch ... ok
+test aasmt_circuit::r65b_tests::r65b_n10_leaf_cq_opening_mismatch_rejected ... ok
+test aasmt_circuit::r65b_tests::r65b_n11_non_target_sibling_tamper_detected ... ok
+test aasmt_circuit::r65b_tests::r65b_n12_target_policy_violation_rejected ... ok
+test aasmt_circuit::r65b_tests::r65b_n13_genesis_nonempty_records_rejected ... ok
+test aasmt_circuit::r65b_tests::r65b_n14_genesis_nonzero_aggregate_rejected ... ok
+test aasmt_circuit::r65b_tests::r65b_n15_unregistered_agent_update_not_proven ... ok
+test aasmt_circuit::r65b_tests::r65b_n16_rejected_event_leaves_state_unchanged ... ok
+test aasmt_circuit::r65b_tests::r65b_t1_four_step_interleaved_global_chain ... R6.5-B A/B/A/B chain: GV 0->1->2->3->4, local A=2 B=2, root continuous
+ok
+test aasmt_circuit::r65b_tests::r65b_t2_gv_instance_witness_mismatch_rejected ... ok
+test aasmt_circuit::r65b_tests::r65b_t3_leaf_local_version_mismatch_rejected ... ok
+test aasmt_circuit::r65b_tests::r65b_t4_genesis_validation_and_enrol_boundary ... ok
+test aasmt_circuit::r65b_tests::r65b_t5_rejected_event_leaves_versions_unchanged ... ok
+test aasmt_circuit::tests::b1_1_concrete_agent_b_subtree_attack_is_rejected ... B1.1: A(tag7)/B(tag8) divergence_level=3, changed_levels=[3], changed_count=1
+ok
+test aasmt_circuit::tests::b1_honest_register_passes ... ok
+test aasmt_circuit::tests::b2_honest_revoke_passes ... ok
+test aasmt_circuit::tests::b3_single_outer_sibling_tamper_is_rejected ... ok
+test aasmt_circuit::tests::b4_multi_level_outer_sibling_tamper_is_rejected ... ok
+test aasmt_circuit::tests::d_n1_inner_sibling_q_tampered_is_rejected ... ok
+test aasmt_circuit::tests::d_n2_parent_summary_above_u64_max_is_rejected ... ok
+test aasmt_circuit::tests::d_n3_two_u64_children_overflowing_add_is_rejected ... ok
+test aasmt_circuit::tests::d_n4_forged_cq_opening_is_rejected ... ok
+test aasmt_circuit::tests::d_n5_path_and_arithmetic_witness_divergence_is_rejected ... ok
+test aasmt_circuit::tests::d_n6_b_101_and_modular_wrap_are_rejected ... ok
+test aasmt_circuit::tests::d_n7_status_new_inconsistent_with_kind_is_rejected ... ok
+test aasmt_circuit::tests::d_t1_register_path_summary_binds_arithmetic_and_cq ... ok
+test aasmt_circuit::tests::d_t2_revoke_path_summary_binds_arithmetic_and_cq ... ok
+test aasmt_circuit::tests::d_t3_fresh_new_blinding_is_not_an_attack ... ok
+test agg_circuit::tests::d1a_bad_action_rejected ... ok
+test agg_circuit::tests::d1a_bad_kind_rejected ... ok
+test agg_circuit::tests::d1a_budget_field_witness_rejected ... ok
+test agg_circuit::tests::d1a_budget_overflow_rejected ... ok
+test agg_circuit::tests::d1a_mutual_exclusion_rejected ... ok
+test agg_circuit::tests::d1a_tampered_instance_rejected ... ok
+test agg_circuit::tests::d1a_valid_register_export_passes ... ok
+test agg_circuit::tests::d1a_valid_revoke_export_passes ... ok
+test agg_circuit::tests::d1a_version_discontinuity_rejected ... ok
+test agg_circuit::tests::f14_1_r2_agg_witness_debug_hides_all_values ... ok
+test chain::b3_real_chain_tests::b3_real_chain_end_to_end ... ignored, expensive K=14 real proofs; run explicitly in release mode
+test chain::tests::b3_1_t3_production_entry_has_no_injection_slot ... ok
+test chain::tests::b3_1_t4_internal_mock_path_retained ... ok
+test chain::tests::b3_1_t5_ordinary_version_increment_ok ... ok
+test chain::tests::b3_1_t6_u64_max_version_overflow ... ok
+test chain::tests::b3_1_t7_overflow_rejects_entire_chain_no_partial_checkpoint ... ok
+test chain::tests::b3_r65b_cq_is_not_a_checkpoint_field ... ok
+test chain::tests::b3_r65b_root_only_break_rejected_by_verify_chain ... ok
+test chain::tests::b3_t6_version_only_break_rejected_by_verify_chain ... ok
+test chain::tests::b3_unit_compare_checkpoints_is_field_specific ... ok
+test chain::tests::b3_unit_empty_and_malformed_are_rejected ... ok
+test chain::tests::b3_unit_field_to_u64_rejects_noncanonical ... ok
+test chain::tests::b3_unit_proof_check_is_never_skipped ... ok
+test chain::tests::b3_unit_version_continuity_is_field_specific ... ok
+test f12::correctness_tests::f12_a1_a4_sequence_consistency ... ok
+test f12::correctness_tests::f12_a2_policy_boundaries ... ok
+test f12::correctness_tests::f12_a3_multi_agent_consistency ... ok
+test f12::correctness_tests::f12_b_chain_witness_linkage_and_mockprover ... ok
+test f12::correctness_tests::f12_genesis_boundary_is_explicit ... ok
+test f12::correctness_tests::f14_1_r2_seq_step_debug_hides_private_fields ... ok
+test field::tests::domain_tags_are_distinct ... ok
+test full_circuit::attack_tests::d_t01_valid_instance_passes ... ok
+test full_circuit::attack_tests::d_t02_tampered_old_root_rejected ... ok
+test full_circuit::attack_tests::d_t03_tampered_new_root_rejected ... ok
+test full_circuit::attack_tests::d_t04_tampered_event_digest_rejected ... ok
+test full_circuit::attack_tests::d_t05_tampered_version_old_rejected ... ok
+test full_circuit::attack_tests::d_t06_tampered_cq_old_rejected ... ok
+test full_circuit::attack_tests::d_t07_tampered_inner_path_bit_rejected ... ok
+test full_circuit::attack_tests::d_t08_tampered_outer_path_sibling_rejected ... ok
+test full_circuit::blinding_tests::f14_1_r1_full_circuit_nested_debug_hides_all_private_fields ... ok
+test full_circuit::blinding_tests::f14_1_r1_full_witness_debug_hides_all_private_fields ... ok
+test full_circuit::blinding_tests::f14_blinding_not_in_public_instance_but_version_is ... ok
+test full_circuit::blinding_tests::f14_wrong_new_blinding_rejected_by_circuit ... wrong new blinding rejected: [Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }, Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 6 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 52, name: "permute state" }, offset: 36 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 176, name: "permute state" }, offset: 36 } }]
+ok
+test full_circuit::blinding_tests::f14_wrong_old_blinding_rejected_by_circuit ... wrong old blinding rejected: [Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 0 } }, Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 5 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 44, name: "permute state" }, offset: 36 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 148, name: "permute state" }, offset: 36 } }]
+ok
+test full_circuit::policy_circuit_tests::f13_policy_budget_overflow_rejected_by_circuit ... BUDGET>100 MockProver rejection (needle='lookup'): [Lookup { lookup_index: 2, location: InRegion { region: Region { index: 1, name: "arithmetic" }, offset: 0 } }]
+ok
+test full_circuit::policy_circuit_tests::f13_policy_cross_issuer_export_delete_conflict_rejected_by_circuit ... EXPORT+DELETE MockProver rejection (needle='policy'): [ConstraintNotSatisfied { constraint: Constraint { gate: Gate { index: 5, name: "policy c_e*c_d=0" }, index: 0, name: "" }, location: InRegion { region: Region { index: 1, name: "arithmetic" }, offset: 0 }, cell_values: [(VirtualCell { name: "", column: Column { column_type: Advice, index: 4 }, rotation: 0 }, "1"), (VirtualCell { name: "", column: Column { column_type: Advice, index: 5 }, rotation: 0 }, "1")] }]
+ok
+test full_circuit::real_proof_tests::d_full_real_proof_roundtrip ... REGISTER real proof verified: 9792 bytes
+ok
+test full_circuit::real_proof_tests::d_revoke_real_proof_roundtrip ... REVOKE real proof verified: 9792 bytes, keygen=353087ms, prove=141907ms, verify=2153ms
+ok
+test full_circuit::revoke_tests::d_revoke_mockprover_passes ... ok
+test full_circuit::revoke_tests::d_revoke_wrong_old_leaf_rejected ... ok
+test full_circuit::soundness_tests::f11_a1_revoke_old_record_field_mismatch_rejected ... A1 rejected with: [Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 0 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 148, name: "permute state" }, offset: 36 } }]
+ok
+test full_circuit::soundness_tests::f11_a2_old_leaf_not_equal_to_in_circuit_record_hash_rejected ... A2 rejected with: [ConstraintNotSatisfied { constraint: Constraint { gate: Gate { index: 7, name: "old leaf binding" }, index: 0, name: "" }, location: InRegion { region: Region { index: 26, name: "old_leaf_binding" }, offset: 0 }, cell_values: [(VirtualCell { name: "", column: Column { column_type: Advice, index: 10 }, rotation: 0 }, "0x2"), (VirtualCell { name: "", column: Column { column_type: Advice, index: 38 }, rotation: 0 }, "0x1ac8ad8716b61a09349a7060c2f43aad5ec88f128c9f1804c631dd7c9568195b"), (VirtualCell { name: "", column: Column { column_type: Advice, index: 39 }, rotation: 0 }, "0x1ac8ad8716b61a09349a7060c2f43aad5ec88f128c9f1804c631dd7c9568195a")] }, Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 0 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 148, name: "permute state" }, offset: 36 } }]
+ok
+test full_circuit::soundness_tests::f11_b1_grant_id_path_index_mismatch_rejected ... B1 rejected with: [Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }, Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 2 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 15, name: "permute state" }, offset: 36 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 176, name: "permute state" }, offset: 36 } }]
+ok
+test full_circuit::soundness_tests::f11_b2_self_consistent_wrong_id_wrong_path_rejected ... B2 recomputed public inputs: [17150255871254745118, 4072811932245059170, 6789012703449091613, 1, 2, 5716423064030876612, 8093797926892615153]
+B2 rejected with: [Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 176, name: "permute state" }, offset: 36 } }]
+ok
+test full_circuit::soundness_tests::f11_c1_tag_path_index_mismatch_rejected ... C1 rejected with: [Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 0 } }, Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }, Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 2 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 15, name: "permute state" }, offset: 36 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 148, name: "permute state" }, offset: 36 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 176, name: "permute state" }, offset: 36 } }]
+ok
+test full_circuit::soundness_tests::f11_c2_self_consistent_wrong_tag_wrong_path_rejected ... C2 recomputed public inputs: [2334881045688223423, 9601985113433042837, 9339404457959782115, 1, 2, 357404287223234992, 4455094056756929605]
+C2 rejected with: [Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 0 } }, Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 148, name: "permute state" }, offset: 36 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 176, name: "permute state" }, offset: 36 } }]
+ok
+test full_circuit::soundness_tests::f11_honest_register_and_revoke_still_pass ... ok
+test full_circuit::soundness_tests::f11_index_rule_matches_circuit_bit_order ... ok
+test full_circuit::soundness_tests::f11_u64_range_check_kept_for_key_witnesses ... U64-range rejected with: [Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 0 } }, Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }, Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 2 } }, Permutation { column: Column { column_type: Advice, index: 41 }, location: InRegion { region: Region { index: 2, name: "id_u64_bits" }, offset: 64 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 10, name: "add input for domain ConstantLength<8>" }, offset: 1 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 15, name: "permute state" }, offset: 36 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 148, name: "permute state" }, offset: 36 } }, Permutation { column: Column { column_type: Advice, index: 43 }, location: InRegion { region: Region { index: 176, name: "permute state" }, offset: 36 } }]
+ok
+test full_circuit::tests::d_full_off_circuit_roots_match_rebuild ... ok
+test full_circuit::tests::d_full_register_mockprover_passes ... ok
+test full_key_circuit::b1_real_proof_tests::b1_t6_second_transition_real_proof_roundtrip ... ignored, expensive K=17 real proof; run explicitly in release mode
+test full_key_circuit::b2_real_proof_tests::b2_t5_sibling_equality_real_proof_roundtrip ... ignored, expensive K=17 real proof; run explicitly in release mode
+test full_key_circuit::tests::b1_t1_two_colliding_agents_coexist_in_one_oracle ... ok
+test full_key_circuit::tests::b1_t2_first_transition_matches_genesis_and_passes_mockprover ... ok
+test full_key_circuit::tests::b1_t3_second_transition_passes_mockprover ... ok
+test full_key_circuit::tests::b1_t4_second_old_root_links_first_new_root ... S0_full_root=82345df1c9b88da7a7650fb4a28b30513e2610d5dccaf81ad7e9370120f7c502
+S1_full_root=90048fb34bb8283f684526e692601c1a6902b0864bc69408da2ad94587120c2e
+S2_full_root=faa70e58459d496f2616905f6d37b503ee98a707f780a7728ef44314928e7a11
+ok
+test full_key_circuit::tests::b1_t5_both_full_key_leaves_fold_to_the_same_global_root ... ok
+test full_key_circuit::tests::b1_t7_wrong_agent_path_is_rejected ... ok
+test full_key_circuit::tests::b2_t1_inner_sibling_fork_is_rejected_by_equality ... ok
+test full_key_circuit::tests::b2_t2_outer_sibling_fork_is_rejected_by_equality ... ok
+test full_key_circuit::tests::b2_t3_honest_register_and_revoke_still_pass ... ok
+test full_key_circuit::tests::b2_t4_equality_budget_is_two_times_256 ... ok
+test full_key_circuit::tests::b4_t1_old_count_boundaries_zero_and_hundred_pass ... ok
+test full_key_circuit::tests::b4_t2_ce_old_out_of_domain_rejected_by_lookup ... ok
+test full_key_circuit::tests::b4_t3_cd_old_out_of_domain_rejected_by_lookup ... ok
+test full_key_circuit::tests::b4_t4_cr_old_out_of_domain_rejected_by_lookup ... ok
+test full_key_circuit::tests::b4_t5_honest_transitions_no_regression ... ok
+test full_key_circuit::tests::b_t1_register_full_key_passes ... ok
+test full_key_circuit::tests::b_t2_revoke_full_key_passes ... ok
+test full_key_circuit::tests::b_t3_id_1_and_17_paths_are_distinct_and_both_valid ... ok
+test full_key_circuit::tests::b_t4_id_17_path_with_wrong_id_1_is_rejected ... ok
+test full_key_circuit::tests::b_t5_tags_1_and_17_both_outer_paths_valid ... ok
+test full_key_circuit::tests::b_t6_tag_17_path_with_wrong_tag_1_is_rejected ... ok
+test full_key_circuit::tests::b_t7_id_and_tag_above_64_bits_pass ... ok
+test full_key_circuit::tests::b_t8_non_canonical_p_bit_string_is_rejected ... ok
+test model::tests::b_commitments_bind_all_fields ... ok
+test model::tests::b_duplicate_grant_id_rejected_including_tombstone ... ok
+test model::tests::b_revoke_binds_old_leaf_and_updates_aggregate ... ok
+test model::tests::b_tampered_budget_with_original_digest_rejected ... ok
+test model::tests::b_two_budgets_30_aggregate_60 ... ok
+test model::tests::b_two_budgets_60_second_rejected ... ok
+test model::tests::b_two_issuers_export_and_delete_mutually_exclusive ... ok
+test model::tests::b_unauthorized_revoke_rejected ... ok
+test model::tests::f14_1_r1_agent_state_debug_hides_all_private_fields ... ok
+test model::tests::f14_1_r1_oracle_debug_hides_tags_and_internal_states ... ok
+test model::tests::f14_1_r2_aggregate_debug_hides_all_values ... ok
+test model::tests::f14_1_r2_grant_record_debug_hides_all_field_values ... ok
+test model::tests::f14_1_r2_pub_field_bypass_still_hides_secrets ... ok
+test model::tests::f14_1_r2_registry_event_debug_hides_all_auth_fields ... ok
+test model::tests::f14_same_aggregate_different_blinding_commitments_differ ... ok
+test model::tests::f14_transition_separates_old_and_new_blinding ... ok
+test path_circuit::tests::d2_path_folding_matches_off_circuit ... ok
+test path_circuit::tests::d2_tampered_bit_rejected ... ok
+test path_circuit::tests::d2_tampered_root_rejected ... ok
+test path_circuit::tests::f14_1_r2_path_circuit_debug_hides_leaf_and_siblings ... ok
+test smt::tests::c_domain_separation_node_vs_agent ... ok
+test smt::tests::c_empty_root_and_single_leaf ... ok
+test smt::tests::c_path_bits_follow_canonical_index ... ok
+test smt::tests::c_path_matches_root_after_updates ... ok
+test smt::tests::f14_1_r2_smt_debug_hides_leaf_and_internal_hashes ... ok
+test smt::tests::r6_1_a_1_mode_flags_are_explicit ... ok
+test smt::tests::r6_1_a_1_t3_get_full_rejects_legacy_tree - should panic ... 
+thread 'smt::tests::r6_1_a_1_t3_get_full_rejects_legacy_tree' (39980) panicked at src\smt.rs:208:9:
+full-key API requires an intact FullCanonical tree
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+ok
+test smt::tests::r6_1_a_1_t3_path_full_rejects_legacy_tree - should panic ... 
+thread 'smt::tests::r6_1_a_1_t3_path_full_rejects_legacy_tree' (39860) panicked at src\smt.rs:218:9:
+full-key API requires an intact FullCanonical tree
+ok
+test smt::tests::r6_1_a_1_t3_set_full_rejects_legacy_tree - should panic ... 
+thread 'smt::tests::r6_1_a_1_t3_set_full_rejects_legacy_tree' (29044) panicked at src\smt.rs:200:9:
+full-key API requires an intact FullCanonical tree
+ok
+test smt::tests::r6_1_a_1_t4_get_rejects_full_tree - should panic ... 
+thread 'smt::tests::r6_1_a_1_t4_get_rejects_full_tree' (34052) panicked at src\smt.rs:263:9:
+legacy API requires an intact LegacyIndex tree
+ok
+test smt::tests::r6_1_a_1_t4_index_of_rejects_full_tree - should panic ... 
+thread 'smt::tests::r6_1_a_1_t4_index_of_rejects_full_tree' (44028) panicked at src\smt.rs:236:9:
+legacy API requires an intact LegacyIndex tree
+ok
+test smt::tests::r6_1_a_1_t4_path_rejects_full_tree - should panic ... 
+thread 'smt::tests::r6_1_a_1_t4_path_rejects_full_tree' (25048) panicked at src\smt.rs:271:9:
+legacy API requires an intact LegacyIndex tree
+ok
+test smt::tests::r6_1_a_1_t4_set_rejects_full_tree - should panic ... 
+thread 'smt::tests::r6_1_a_1_t4_set_rejects_full_tree' (39268) panicked at src\smt.rs:254:9:
+legacy API requires an intact LegacyIndex tree
+ok
+test smt::tests::r6_1_a_1_t5_mutated_depth_blocks_full_api - should panic ... 
+thread 'smt::tests::r6_1_a_1_t5_mutated_depth_blocks_full_api' (36052) panicked at src\smt.rs:218:9:
+full-key API requires an intact FullCanonical tree
+ok
+test smt::tests::r6_1_a_1_t5_mutated_depth_invalidates_full_mode ... ok
+test smt::tests::r6_1_a_key_encoding_little_endian_bits ... ok
+test smt::tests::r6_1_a_t1_grant_id_collision_1_and_17 ... ok
+test smt::tests::r6_1_a_t2_agent_tag_collision_1_and_17 ... ok
+test smt::tests::r6_1_a_t3_full_paths_rebuild_root ... ok
+test smt::tests::r6_1_a_t4_non_membership_empty_path ... ok
+test smt::tests::r6_1_a_t5_duplicate_key_update ... ok
+test smt::tests::r6_5_b_v2_leaf_binds_local_version_and_is_domain_separated ... ok
+test stage_a::stage_a_poseidon_chip_and_mock_prover ... ok
+test stage_a::stage_a_real_proof_roundtrip ... ok
+test state::tests::c_agent_leaf_opening_verifies ... ok
+test state::tests::c_global_root_binding_consistency ... ok
+test state::tests::c_oracle_vs_smt_after_revoke_with_tombstone ... ok
+test state::tests::f14_1_r2_state_commitments_debug_hides_all_values ... ok
+test state::tests::f14_rebuild_reuses_persisted_blinding ... ok
+test state::tests::r6_1_a_1_t1_legacy_tree_cannot_masquerade_as_full_key_tree ... ok
+test state::tests::r6_1_a_1_t2_full_key_tree_still_verifies ... ok
+test state::tests::r6_1_a_1_t5_mutated_outer_tree_is_rejected_without_panic ... ok
+test state::tests::r6_1_a_1_t6_two_colliding_agents_through_rebuild ... ok
+test state::tests::r6_1_a_t6_state_rebuild_low4_collision_paths ... ok
+test transition_circuit::tests::d1b_register_commitments_match_off_circuit ... ok
+test transition_circuit::tests::d1b_tampered_event_digest_rejected ... ok
+test transition_circuit::tests::f14_1_r2_step_witness_debug_hides_all_fields ... ok
+
+test result: ok. 195 passed; 0 failed; 6 ignored; 0 measured; 0 filtered out; finished in 7216.50s
+
+     Running unittests src\bin\aasmt_proof_diag.rs (target\debug\deps\aasmt_proof_diag-b060699b257e8215.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\bench.rs (target\debug\deps\bench-55937d8f68d30935.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\bench_f12.rs (target\debug\deps\bench_f12-1e84ed0de1fec8dc.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\bench_full_key.rs (target\debug\deps\bench_full_key-eebfe5192bfdce8d.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\f12_chain.rs (target\debug\deps\f12_chain-834c27619f103edc.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\f13_enum_attack.rs (target\debug\deps\f13_enum_attack-b68aa971a7f1718a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\f14_enum_attack.rs (target\debug\deps\f14_enum_attack-c0f4c6ab506de851.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests r6f_halo2_state_transition
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+EXIT=0

@@ -242,7 +242,8 @@ fn scenario(revoke: bool) -> (AasmtWitness, Vec<F>) {
         ev(EventKind::Register, 2, 11, 7, ACTION_EXPORT, 5, 1)
     };
     apply_event(&mut oracle, &event);
-    let w = build_aasmt_witness(&before, &oracle, &event);
+    let w = build_aasmt_witness(&before, &oracle, &event)
+        .expect("diagnostic scenario must build a witness");
 
     let t0 = aasmt_tree_of(before.agent(&tag_a).unwrap());
     let t1 = aasmt_tree_of(oracle.agent(&tag_a).unwrap());

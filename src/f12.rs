@@ -21,7 +21,7 @@ use pasta_curves::pallas::Base as F;
 use crate::full_circuit::FullWitness;
 use crate::full_key_circuit::FullKeyWitness;
 use crate::model::{
-    reg_event, AgentState, Aggregate, EventKind, Oracle, RegistryEvent, ACTION_EXPORT,
+    reg_event, AgentState, Aggregate, EventKind, ModelError, Oracle, RegistryEvent, ACTION_EXPORT,
 };
 use crate::smt::{agent_leaf as outer_agent_leaf, SparseMerkleTree, FULL_KEY_BITS};
 use crate::state::{rebuild, StateCommitments, INNER_DEPTH, OUTER_DEPTH};
@@ -125,6 +125,22 @@ pub fn apply_event(oracle: &mut Oracle, event: &RegistryEvent) {
                 .expect("revoke must be accepted");
         }
     }
+}
+
+/// R6.5-B.1 strict update helper. Uses only the sealed-Genesis V2 API and
+/// returns checkable errors; this is the entry point R6.5-B scenarios must use
+/// instead of the legacy auto-create `apply_event`.
+pub fn apply_event_v2(oracle: &mut Oracle, event: &RegistryEvent) -> Result<(), ModelError> {
+    match event.kind {
+        EventKind::Register => {
+            oracle.register_v2(event, event.digest())?;
+        }
+        EventKind::Revoke => {
+            let old = oracle.record_commitment(&event.tag, &event.id)?;
+            oracle.revoke_v2(event, event.digest(), old)?;
+        }
+    }
+    Ok(())
 }
 
 /// Build the FullWitness for one transition applied to `before`.

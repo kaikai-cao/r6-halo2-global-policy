@@ -1,0 +1,144 @@
+   Compiling r6f-halo2-state-transition v0.1.0 (D:\Research\r6-halo2-global-policy)
+warning: error deleting lock file for incremental compilation session directory `\\?\D:\Research\r6-halo2-global-policy\target\debug\incremental\r6f_halo2_state_transition-10xvjv6gaydpk\s-hol09qpnii-1pljvvl.lock`: 拒绝访问。 (os error 5)
+
+warning: unused import: `PrimeField`
+  --> src\aasmt.rs:17:17
+   |
+17 | use ff::{Field, PrimeField};
+   |                 ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Fixed`
+  --> src\agg_circuit.rs:17:84
+   |
+17 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: unused import: `Fixed`
+  --> src\transition_circuit.rs:29:84
+   |
+29 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: variable does not need to be mutable
+   --> src\aasmt_circuit.rs:988:17
+    |
+988 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+    |                 ----^
+    |                 |
+    |                 help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src\aasmt_circuit.rs:1002:17
+     |
+1002 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+
+warning: unused variable: `g`
+    --> src\aasmt_circuit.rs:1002:17
+     |
+1002 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `g`
+   --> src\aasmt_circuit.rs:988:17
+    |
+988 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+    |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `old_hash`
+    --> src\aasmt_circuit.rs:1281:13
+     |
+1281 |             old_hash,
+     |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_old_hash`
+
+warning: fields `wn` and `input` are never read
+   --> src\aasmt_circuit.rs:215:5
+    |
+183 | pub struct AasmtConfig {
+    |            ----------- fields in this struct
+...
+215 |     wn: [Column<Advice>; 3],
+    |     ^^
+216 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `AasmtConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `root_cell`, `input`, and `const_col` are never read
+   --> src\full_circuit.rs:287:5
+    |
+254 | pub struct FullConfig {
+    |            ---------- fields in this struct
+...
+287 |     root_cell: Column<Advice>,
+    |     ^^^^^^^^^
+288 |     input: Column<Advice>,
+    |     ^^^^^
+289 |     const_col: Column<Fixed>,
+    |     ^^^^^^^^^
+    |
+    = note: `FullConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: field `input` is never read
+   --> src\full_key_circuit.rs:230:5
+    |
+198 | pub struct FullKeyConfig {
+    |            ------------- field in this struct
+...
+230 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `FullKeyConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: function `node_hash` is never used
+  --> src\path_circuit.rs:33:4
+   |
+33 | fn node_hash(left: F, right: F) -> F {
+   |    ^^^^^^^^^
+
+warning: field `input` is never read
+   --> src\transition_circuit.rs:258:5
+    |
+235 | pub struct StepConfig {
+    |            ---------- field in this struct
+...
+258 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `StepConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: `r6f-halo2-state-transition` (lib test) generated 14 warnings (run `cargo fix --lib -p r6f-halo2-state-transition --tests` to apply 8 suggestions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.80s
+     Running unittests src\lib.rs (target\debug\deps\r6f_halo2_state_transition-3815899058be7884.exe)
+
+running 17 tests
+test aasmt_circuit::r65b1_tests::r65b1_t01_enroll_before_seal_allowed ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t02_enroll_after_seal_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t03_enroll_after_global_version_moved_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t04_seal_preserves_global_version ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t05_unsealed_v2_register_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t06_unregistered_v2_register_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t07_failed_register_does_not_create_agent ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t08_epoch_error_does_not_change_state ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t09_global_version_overflow_does_not_change_state ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t10_malformed_genesis_action_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t11_malformed_genesis_status_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t12_malformed_genesis_budget_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t13_malformed_genesis_epoch_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t14_genesis_record_status_vocabulary_is_revoked ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t15_tag_key_mismatch_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t16_seal_after_global_version_moved_rejected ... ok
+test aasmt_circuit::r65b1_tests::r65b1_t17_witness_builder_returns_error_for_unregistered_agent ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 184 filtered out; finished in 7.91s
+
+EXIT=0

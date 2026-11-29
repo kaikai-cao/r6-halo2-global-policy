@@ -15,6 +15,7 @@ use ff::Field;
 use pasta_curves::pallas::Base as F;
 use rand::rngs::SysRng;
 
+use crate::aasmt::AasmtTree;
 use crate::field::{d_aggregate, d_event, d_record, field_to_hex, poseidon};
 
 pub const ACTION_EXPORT: u64 = 1;
@@ -208,7 +209,10 @@ pub struct ModelError {
 }
 
 impl ModelError {
-    fn new(reason: &str) -> Self {
+    /// Construct a model error. R6.5-B.1 makes this public so host/witness
+    /// builders can return checkable errors instead of panicking on invalid
+    /// R6.5-B state boundaries.
+    pub fn new(reason: &str) -> Self {
         Self {
             reason: reason.to_string(),
         }
@@ -222,11 +226,14 @@ impl ModelError {
 /// accepted REGISTER/REVOKE regardless of which Agent is the target, so a
 /// cross-Agent interleaved sequence forms one continuous chain. The Agent's
 /// own `version` remains a separate per-Agent local version.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct Oracle {
     pub agents: HashMap<String, AgentState>,
     /// System-wide monotonic version. 0 at Genesis; +1 per accepted update.
     pub global_version: u64,
+    /// R6.5-B.1: explicit Genesis boundary. Once sealed, the roster is fixed
+    /// and only the strict V2 update API may advance this Oracle.
+    genesis_sealed: bool,
 }
 
 impl fmt::Debug for Oracle {
@@ -263,11 +270,41 @@ impl Oracle {
         self.global_version
     }
 
+    /// R6.5-B.1: whether the trusted Genesis roster has been sealed.
+    pub fn genesis_sealed(&self) -> bool {
+        self.genesis_sealed
+    }
+
+    fn validate_genesis_record(record: &GrantRecord, state: &AgentState) -> Result<(), ModelError> {
+        if record.tag != state.tag {
+            return Err(ModelError::new("GENESIS_RECORD_TAG_MISMATCH"));
+        }
+        if record.action != ACTION_EXPORT && record.action != ACTION_DELETE {
+            return Err(ModelError::new("GENESIS_INVALID_ACTION"));
+        }
+        if record.status != STATUS_ACTIVE && record.status != STATUS_REVOKED {
+            return Err(ModelError::new("GENESIS_INVALID_STATUS"));
+        }
+        if record.budget > BUDGET_MAX {
+            return Err(ModelError::new("GENESIS_BUDGET_OUT_OF_RANGE"));
+        }
+        if record.epoch == 0 {
+            return Err(ModelError::new("GENESIS_INVALID_EPOCH"));
+        }
+        Ok(())
+    }
+
     /// R6.5-B Genesis helper: pre-enrol an Agent with an EMPTY authorization
     /// set at local version 0. Agent enrolment is a trusted initialization
-    /// boundary, NOT a circuit-proven transition. Returns an error if the tag
-    /// is already present, so a Genesis list cannot silently double-enrol.
+    /// boundary, NOT a circuit-proven transition. R6.5-B.1 closes this helper:
+    /// it is unavailable once Genesis is sealed or global version has moved.
     pub fn enroll_agent(&mut self, tag: F) -> Result<(), ModelError> {
+        if self.genesis_sealed {
+            return Err(ModelError::new("GENESIS_ALREADY_SEALED"));
+        }
+        if self.global_version != 0 {
+            return Err(ModelError::new("GENESIS_NOT_INITIAL"));
+        }
         let key = Self::key(&tag);
         if self.agents.contains_key(&key) {
             return Err(ModelError::new("AGENT_ALREADY_ENROLLED"));
@@ -285,10 +322,29 @@ impl Oracle {
         Ok(())
     }
 
-    /// R6.5-B Genesis validation: every enrolled Agent must have a coherent
-    /// aggregate recomputed from its FULL record set (including REVOKED
-    /// tombstones) and satisfy policy P, at local version 0. This is a
-    /// host-side auditor, not an in-circuit proof of the external roster.
+    /// R6.5-B.1: validate the fixed empty-roster Genesis model, then seal it.
+    /// This is a host/Genesis boundary check, not an in-circuit proof.
+    pub fn seal_genesis(&mut self) -> Result<(), ModelError> {
+        if self.genesis_sealed {
+            return Err(ModelError::new("GENESIS_ALREADY_SEALED"));
+        }
+        self.validate_genesis()?;
+        self.genesis_sealed = true;
+        Ok(())
+    }
+
+    fn require_sealed_genesis(&self) -> Result<(), ModelError> {
+        if !self.genesis_sealed {
+            return Err(ModelError::new("GENESIS_NOT_SEALED"));
+        }
+        Ok(())
+    }
+
+    /// R6.5-B.1 Genesis validation for the fixed empty-roster model: every
+    /// enrolled Agent has no records, local version 0, zero aggregate, a tag
+    /// consistent with its HashMap key, and an AASMT root summary equal to
+    /// the model aggregate. Malformed records are rejected before the
+    /// non-empty check so callers get a precise boundary error.
     pub fn validate_genesis(&self) -> Result<(), ModelError> {
         if self.global_version != 0 {
             return Err(ModelError::new("GENESIS_GLOBAL_VERSION_NOT_ZERO"));
@@ -296,18 +352,58 @@ impl Oracle {
         if self.agents.is_empty() {
             return Err(ModelError::new("GENESIS_NO_AGENTS"));
         }
-        for state in self.agents.values() {
+        for (key, state) in &self.agents {
+            if key != &Self::key(&state.tag) {
+                return Err(ModelError::new("GENESIS_TAG_KEY_MISMATCH"));
+            }
             if state.version != 0 {
                 return Err(ModelError::new("GENESIS_LOCAL_VERSION_NOT_ZERO"));
             }
+            let mut seen_ids: Vec<F> = Vec::new();
+            for record in &state.records {
+                Self::validate_genesis_record(record, state)?;
+                if seen_ids.contains(&record.id) {
+                    return Err(ModelError::new("GENESIS_DUPLICATE_RECORD_ID"));
+                }
+                seen_ids.push(record.id);
+            }
+            if !state.records.is_empty() {
+                return Err(ModelError::new("GENESIS_RECORDS_NOT_EMPTY"));
+            }
+            if state.aggregate != Aggregate::default() {
+                return Err(ModelError::new("GENESIS_AGGREGATE_NOT_ZERO"));
+            }
             if state.aggregate != self.recompute_aggregate(&state.tag) {
                 return Err(ModelError::new("GENESIS_AGGREGATE_MISMATCH"));
+            }
+            let (_, aasmt_summary) = AasmtTree::of_agent(state).root();
+            let expected_summary = [
+                F::from(state.aggregate.c_e),
+                F::from(state.aggregate.c_d),
+                F::from(state.aggregate.c_r),
+                F::from(state.aggregate.b),
+            ];
+            if aasmt_summary != expected_summary {
+                return Err(ModelError::new("GENESIS_AASMT_SUMMARY_MISMATCH"));
             }
             if !state.aggregate.policy_holds() {
                 return Err(ModelError::new("GENESIS_POLICY_VIOLATION"));
             }
         }
         Ok(())
+    }
+
+    /// Strict R6.5-B.1 read helper for the exact stored record commitment.
+    pub fn record_commitment(&self, tag: &F, id: &F) -> Result<F, ModelError> {
+        let state = self
+            .agent(tag)
+            .ok_or_else(|| ModelError::new("AGENT_NOT_FOUND"))?;
+        state
+            .records
+            .iter()
+            .find(|r| r.id == *id && r.tag == *tag)
+            .map(|r| r.commitment())
+            .ok_or_else(|| ModelError::new("GRANT_NOT_FOUND"))
     }
 
     /// Apply a REGISTER event certified by Registry (digest supplied externally).
@@ -486,6 +582,177 @@ impl Oracle {
         }
 
         // Commit point: no fallible operation past here.
+        state.records[pos] = GrantRecord {
+            epoch: new_local_version,
+            status: STATUS_REVOKED,
+            ..old
+        };
+        state.aggregate = agg;
+        state.version = new_local_version;
+        state.aggregate_blinding = new_blinding;
+        self.global_version = new_global_version;
+        Ok(self.commitment_of(event.tag))
+    }
+
+    /// Strict R6.5-B.1 REGISTER entry. Requires a sealed Genesis roster and
+    /// NEVER auto-creates an Agent. All fallible checks happen before any
+    /// mutation, so a rejected event leaves the whole Oracle byte-equivalent.
+    pub fn register_v2(
+        &mut self,
+        event: &RegistryEvent,
+        certified_digest: F,
+    ) -> Result<F, ModelError> {
+        self.require_sealed_genesis()?;
+        if event.kind != EventKind::Register {
+            return Err(ModelError::new("EVENT_KIND"));
+        }
+        if event.digest() != certified_digest {
+            return Err(ModelError::new("EVENT_DIGEST_MISMATCH"));
+        }
+        if event.budget > BUDGET_MAX {
+            return Err(ModelError::new("BUDGET_OUT_OF_RANGE"));
+        }
+        if event.action != ACTION_EXPORT && event.action != ACTION_DELETE {
+            return Err(ModelError::new("INVALID_ACTION"));
+        }
+
+        let key = Self::key(&event.tag);
+        let state = self
+            .agents
+            .get_mut(&key)
+            .ok_or_else(|| ModelError::new("AGENT_NOT_ENROLLED"))?;
+        if state.version != event.epoch {
+            return Err(ModelError::new("VERSION_MISMATCH"));
+        }
+        if state
+            .records
+            .iter()
+            .any(|r| r.id == event.id && r.tag == event.tag)
+        {
+            return Err(ModelError::new("DUPLICATE_GRANT_ID"));
+        }
+
+        let new_local_version = state
+            .version
+            .checked_add(1)
+            .ok_or_else(|| ModelError::new("LOCAL_VERSION_OVERFLOW"))?;
+        let new_global_version = self
+            .global_version
+            .checked_add(1)
+            .ok_or_else(|| ModelError::new("GLOBAL_VERSION_OVERFLOW"))?;
+        let new_blinding = Self::fresh_blinding();
+        let mut agg = state.aggregate;
+        if event.action == ACTION_EXPORT {
+            agg.c_e = agg
+                .c_e
+                .checked_add(1)
+                .ok_or_else(|| ModelError::new("OVERFLOW"))?;
+        } else {
+            agg.c_d = agg
+                .c_d
+                .checked_add(1)
+                .ok_or_else(|| ModelError::new("OVERFLOW"))?;
+        }
+        agg.b = agg
+            .b
+            .checked_add(event.budget)
+            .ok_or_else(|| ModelError::new("OVERFLOW"))?;
+        if !agg.policy_holds() {
+            return Err(ModelError::new("POLICY_VIOLATION"));
+        }
+
+        state.records.push(GrantRecord {
+            id: event.id,
+            issuer: event.issuer,
+            tag: event.tag,
+            action: event.action,
+            budget: event.budget,
+            epoch: new_local_version,
+            status: STATUS_ACTIVE,
+        });
+        state.aggregate = agg;
+        state.version = new_local_version;
+        state.aggregate_blinding = new_blinding;
+        self.global_version = new_global_version;
+        Ok(self.commitment_of(event.tag))
+    }
+
+    /// Strict R6.5-B.1 REVOKE entry. Shares the sealed-Genesis and no-create
+    /// boundary with `register_v2`; all errors precede the commit point.
+    pub fn revoke_v2(
+        &mut self,
+        event: &RegistryEvent,
+        certified_digest: F,
+        expected_old_leaf: F,
+    ) -> Result<F, ModelError> {
+        self.require_sealed_genesis()?;
+        if event.kind != EventKind::Revoke {
+            return Err(ModelError::new("EVENT_KIND"));
+        }
+        if event.digest() != certified_digest {
+            return Err(ModelError::new("EVENT_DIGEST_MISMATCH"));
+        }
+        if event.budget > BUDGET_MAX {
+            return Err(ModelError::new("BUDGET_OUT_OF_RANGE"));
+        }
+
+        let key = Self::key(&event.tag);
+        let state = self
+            .agents
+            .get_mut(&key)
+            .ok_or_else(|| ModelError::new("AGENT_NOT_ENROLLED"))?;
+        if state.version != event.epoch {
+            return Err(ModelError::new("VERSION_MISMATCH"));
+        }
+        let pos = state
+            .records
+            .iter()
+            .position(|r| r.id == event.id && r.tag == event.tag)
+            .ok_or_else(|| ModelError::new("GRANT_NOT_FOUND"))?;
+        let old = state.records[pos].clone();
+        if old.status != STATUS_ACTIVE {
+            return Err(ModelError::new("ALREADY_REVOKED"));
+        }
+        if old.commitment() != expected_old_leaf {
+            return Err(ModelError::new("OLD_LEAF_MISMATCH"));
+        }
+        if old.issuer != event.issuer || old.action != event.action || old.budget != event.budget {
+            return Err(ModelError::new("EVENT_RECORD_MISMATCH"));
+        }
+
+        let new_local_version = state
+            .version
+            .checked_add(1)
+            .ok_or_else(|| ModelError::new("LOCAL_VERSION_OVERFLOW"))?;
+        let new_global_version = self
+            .global_version
+            .checked_add(1)
+            .ok_or_else(|| ModelError::new("GLOBAL_VERSION_OVERFLOW"))?;
+        let new_blinding = Self::fresh_blinding();
+        let mut agg = state.aggregate;
+        if old.action == ACTION_EXPORT {
+            agg.c_e = agg
+                .c_e
+                .checked_sub(1)
+                .ok_or_else(|| ModelError::new("UNDERFLOW"))?;
+        } else {
+            agg.c_d = agg
+                .c_d
+                .checked_sub(1)
+                .ok_or_else(|| ModelError::new("UNDERFLOW"))?;
+        }
+        agg.b = agg
+            .b
+            .checked_sub(old.budget)
+            .ok_or_else(|| ModelError::new("UNDERFLOW"))?;
+        agg.c_r = agg
+            .c_r
+            .checked_add(1)
+            .ok_or_else(|| ModelError::new("OVERFLOW"))?;
+        if !agg.policy_holds() {
+            return Err(ModelError::new("POLICY_VIOLATION"));
+        }
+
         state.records[pos] = GrantRecord {
             epoch: new_local_version,
             status: STATUS_REVOKED,

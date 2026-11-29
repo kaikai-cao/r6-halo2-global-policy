@@ -1575,7 +1575,9 @@ fn key_source(
 // ---------------------------------------------------------------------------
 
 use crate::aasmt::AasmtTree;
-use crate::model::{AgentState, EventKind, Oracle, RegistryEvent, STATUS_ACTIVE, STATUS_REVOKED};
+use crate::model::{
+    AgentState, EventKind, ModelError, Oracle, RegistryEvent, STATUS_ACTIVE, STATUS_REVOKED,
+};
 
 /// Build the AASMT inner tree for one Agent. Leaf hash is the record
 /// commitment; leaf summary is derived from that record's own fields.
@@ -1586,10 +1588,22 @@ pub fn aasmt_tree_of(agent: &AgentState) -> AasmtTree {
 }
 
 /// Build an AASMT witness for one accepted transition.
-pub fn build_aasmt_witness(before: &Oracle, after: &Oracle, event: &RegistryEvent) -> AasmtWitness {
+///
+/// R6.5-B.1: host-boundary failures are returned as checkable `ModelError`s
+/// instead of panicking. Circuit constraints and public-instance layout are
+/// unchanged; only the host builder's failure mode is hardened.
+pub fn build_aasmt_witness(
+    before: &Oracle,
+    after: &Oracle,
+    event: &RegistryEvent,
+) -> Result<AasmtWitness, ModelError> {
     let tag = event.tag;
-    let st0 = before.agent(&tag).expect("target agent must exist");
-    let st1 = after.agent(&tag).expect("after agent must exist");
+    let st0 = before
+        .agent(&tag)
+        .ok_or_else(|| ModelError::new("WITNESS_AGENT_NOT_IN_BEFORE"))?;
+    let st1 = after
+        .agent(&tag)
+        .ok_or_else(|| ModelError::new("WITNESS_AGENT_NOT_IN_AFTER"))?;
     let tree0 = aasmt_tree_of(st0);
     let tree1 = aasmt_tree_of(st1);
     let path0 = tree0.path(&event.id);
@@ -1604,7 +1618,7 @@ pub fn build_aasmt_witness(before: &Oracle, after: &Oracle, event: &RegistryEven
                 .records
                 .iter()
                 .find(|r| r.id == event.id && r.tag == event.tag)
-                .expect("record exists for revoke");
+                .ok_or_else(|| ModelError::new("WITNESS_REVOKE_RECORD_NOT_FOUND"))?;
             (2u64, old.epoch)
         }
     };
@@ -1641,26 +1655,24 @@ pub fn build_aasmt_witness(before: &Oracle, after: &Oracle, event: &RegistryEven
 
     // Host sanity: tree root summary must match the model aggregate. This is
     // a builder invariant, NOT a substitute for the in-circuit binding.
-    assert_eq!(
-        q0,
-        [
-            F::from(st0.aggregate.c_e),
-            F::from(st0.aggregate.c_d),
-            F::from(st0.aggregate.c_r),
-            F::from(st0.aggregate.b),
-        ],
-        "AASMT old root summary must match model aggregate"
-    );
-    assert_eq!(
-        q1,
-        [
-            F::from(st1.aggregate.c_e),
-            F::from(st1.aggregate.c_d),
-            F::from(st1.aggregate.c_r),
-            F::from(st1.aggregate.b),
-        ],
-        "AASMT new root summary must match model aggregate"
-    );
+    let expected_q0 = [
+        F::from(st0.aggregate.c_e),
+        F::from(st0.aggregate.c_d),
+        F::from(st0.aggregate.c_r),
+        F::from(st0.aggregate.b),
+    ];
+    if q0 != expected_q0 {
+        return Err(ModelError::new("WITNESS_OLD_AGGREGATE_SUMMARY_MISMATCH"));
+    }
+    let expected_q1 = [
+        F::from(st1.aggregate.c_e),
+        F::from(st1.aggregate.c_d),
+        F::from(st1.aggregate.c_r),
+        F::from(st1.aggregate.b),
+    ];
+    if q1 != expected_q1 {
+        return Err(ModelError::new("WITNESS_NEW_AGGREGATE_SUMMARY_MISMATCH"));
+    }
     let old_leaf_q = if kind == 1 {
         [F::ZERO; 4]
     } else {
@@ -1677,8 +1689,12 @@ pub fn build_aasmt_witness(before: &Oracle, after: &Oracle, event: &RegistryEven
     );
     let (fold0, _) = tree0.fold(base.old_leaf_value(), old_leaf_q, &path0);
     let (fold1, _) = tree1.fold(base.new_record_commitment(), new_leaf_q, &path1);
-    assert_eq!(fold0, root0, "old path must fold to old AASMT root");
-    assert_eq!(fold1, root1, "new path must fold to new AASMT root");
+    if fold0 != root0 {
+        return Err(ModelError::new("WITNESS_OLD_PATH_FOLD_MISMATCH"));
+    }
+    if fold1 != root1 {
+        return Err(ModelError::new("WITNESS_NEW_PATH_FOLD_MISMATCH"));
+    }
 
     // R6.5-B host consistency: authoritative V2 global root must equal the
     // root `instance()` will publish, for BEFORE and AFTER snapshots. This is
@@ -1686,19 +1702,19 @@ pub fn build_aasmt_witness(before: &Oracle, after: &Oracle, event: &RegistryEven
     let w = AasmtWitness::new(base, path0, path1)
         .with_global_versions(before.global_version, after.global_version);
     let inst = w.instance(root0, root1);
-    assert_eq!(
-        inst[0],
-        crate::f12::aasmt_outer_tree_of_v2(before).root(),
-        "instance old root must equal authoritative V2 global root"
-    );
-    assert_eq!(
-        inst[1],
-        crate::f12::aasmt_outer_tree_of_v2(after).root(),
-        "instance new root must equal authoritative V2 global root"
-    );
-    assert_eq!(inst[3], F::from(before.global_version));
-    assert_eq!(inst[4], F::from(after.global_version));
-    w
+    if inst[0] != crate::f12::aasmt_outer_tree_of_v2(before).root() {
+        return Err(ModelError::new("WITNESS_OLD_GLOBAL_ROOT_MISMATCH"));
+    }
+    if inst[1] != crate::f12::aasmt_outer_tree_of_v2(after).root() {
+        return Err(ModelError::new("WITNESS_NEW_GLOBAL_ROOT_MISMATCH"));
+    }
+    if inst[3] != F::from(before.global_version) {
+        return Err(ModelError::new("WITNESS_OLD_GV_MISMATCH"));
+    }
+    if inst[4] != F::from(after.global_version) {
+        return Err(ModelError::new("WITNESS_NEW_GV_MISMATCH"));
+    }
+    Ok(w)
 }
 
 /// Circuit-shape metadata for R6.3-E diagnostics. Reads the same
@@ -1784,7 +1800,7 @@ mod tests {
         let before = oracle.clone();
         let e = ev(EventKind::Register, 2, 11, 7, ACTION_EXPORT, 5, 1);
         apply_event(&mut oracle, &e);
-        let w = build_aasmt_witness(&before, &oracle, &e);
+        let w = build_aasmt_witness(&before, &oracle, &e).unwrap();
         let t0 = aasmt_tree_of(before.agent(&F::from(7u64)).unwrap());
         let t1 = aasmt_tree_of(oracle.agent(&F::from(7u64)).unwrap());
         let inst = w.instance(t0.root().0, t1.root().0);
@@ -1804,7 +1820,7 @@ mod tests {
         let before = oracle.clone();
         let e = ev(EventKind::Revoke, 1, 10, 7, ACTION_EXPORT, 10, 2);
         apply_event(&mut oracle, &e);
-        let w = build_aasmt_witness(&before, &oracle, &e);
+        let w = build_aasmt_witness(&before, &oracle, &e).unwrap();
         let t0 = aasmt_tree_of(before.agent(&F::from(7u64)).unwrap());
         let t1 = aasmt_tree_of(oracle.agent(&F::from(7u64)).unwrap());
         let inst = w.instance(t0.root().0, t1.root().0);
@@ -1928,7 +1944,7 @@ mod tests {
         let e_a = ev(EventKind::Register, 2, 11, 7, ACTION_EXPORT, 5, 1);
         let mut after_a = before.clone();
         apply_event(&mut after_a, &e_a);
-        let w = build_aasmt_witness(&before, &after_a, &e_a);
+        let w = build_aasmt_witness(&before, &after_a, &e_a).unwrap();
 
         // B's independent legal REGISTER on a separate branch from `before`;
         // A is untouched here.
@@ -2229,12 +2245,11 @@ mod tests {
 mod r65b_tests {
     use super::tests::ev;
     use super::*;
-    use crate::f12::{aasmt_agent_leaf_v2, aasmt_outer_tree_of_v2, apply_event};
+    use crate::f12::{aasmt_agent_leaf_v2, aasmt_outer_tree_of_v2, apply_event, apply_event_v2};
     use crate::model::{
         EventKind, GrantRecord, Oracle, ACTION_DELETE, ACTION_EXPORT, STATUS_ACTIVE,
     };
     use halo2_proofs::dev::MockProver;
-    use std::panic::{catch_unwind, AssertUnwindSafe};
 
     const K: u32 = 18;
 
@@ -2275,7 +2290,7 @@ mod r65b_tests {
         let before = genesis();
         let event = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
         let mut after = before.clone();
-        apply_event(&mut after, &event);
+        apply_event_v2(&mut after, &event).unwrap();
         let (w, inst) = step(&before, &after, &event);
         (before, after, event, w, inst)
     }
@@ -2320,7 +2335,8 @@ mod r65b_tests {
         let mut o = Oracle::new();
         o.enroll_agent(F::from(7u64)).unwrap();
         o.enroll_agent(F::from(8u64)).unwrap();
-        o.validate_genesis().unwrap();
+        o.seal_genesis().unwrap();
+        assert!(o.genesis_sealed());
         assert_eq!(o.global_version(), 0);
         assert_eq!(o.agent(&F::from(7u64)).unwrap().version, 0);
         assert_eq!(o.agent(&F::from(8u64)).unwrap().version, 0);
@@ -2332,7 +2348,7 @@ mod r65b_tests {
     /// aggregate blinding, so re-applying the same event a second time would
     /// create a different C_Q and break root continuity.
     fn step(before: &Oracle, after: &Oracle, e: &RegistryEvent) -> (AasmtWitness, Vec<F>) {
-        let w = build_aasmt_witness(before, after, e);
+        let w = build_aasmt_witness(before, after, e).unwrap();
         let t_old = aasmt_tree_of(before.agent(&e.tag).unwrap());
         let t_new = aasmt_tree_of(after.agent(&e.tag).unwrap());
         let inst = w.instance(t_old.root().0, t_new.root().0);
@@ -2351,7 +2367,7 @@ mod r65b_tests {
         // the event would resample the blinding and create a different C_Q.
         let e1 = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
         let mut o1 = o0.clone();
-        apply_event(&mut o1, &e1);
+        apply_event_v2(&mut o1, &e1).unwrap();
         let (w1, i1) = step(&o0, &o1, &e1);
         assert!(mock_run(&w1, &i1), "step1 honest must pass");
         assert_eq!((i1[3], i1[4]), (F::from(0u64), F::from(1u64)));
@@ -2368,7 +2384,7 @@ mod r65b_tests {
         // Step 2: B REGISTER (GV 1->2, B local 0->1, A unchanged).
         let e2 = ev(EventKind::Register, 1, 20, 8, ACTION_EXPORT, 7, 0);
         let mut o2 = o1.clone();
-        apply_event(&mut o2, &e2);
+        apply_event_v2(&mut o2, &e2).unwrap();
         let (w2, i2) = step(&o1, &o2, &e2);
         assert!(mock_run(&w2, &i2), "step2 honest must pass");
         assert_eq!((i2[3], i2[4]), (F::from(1u64), F::from(2u64)));
@@ -2386,7 +2402,7 @@ mod r65b_tests {
         // Step 3: A REVOKE (GV 2->3, A local 1->2, B unchanged).
         let e3 = ev(EventKind::Revoke, 1, 10, 7, ACTION_EXPORT, 10, 1);
         let mut o3 = o2.clone();
-        apply_event(&mut o3, &e3);
+        apply_event_v2(&mut o3, &e3).unwrap();
         let (w3, i3) = step(&o2, &o3, &e3);
         assert!(mock_run(&w3, &i3), "step3 honest must pass");
         assert_eq!((i3[3], i3[4]), (F::from(2u64), F::from(3u64)));
@@ -2400,7 +2416,7 @@ mod r65b_tests {
         // mutual exclusion) still holds; this is the model-P boundary.
         let e4 = ev(EventKind::Register, 2, 21, 8, ACTION_EXPORT, 5, 1);
         let mut o4 = o3.clone();
-        apply_event(&mut o4, &e4);
+        apply_event_v2(&mut o4, &e4).unwrap();
         let (w4, i4) = step(&o3, &o4, &e4);
         assert!(mock_run(&w4, &i4), "step4 honest must pass");
         assert_eq!((i4[3], i4[4]), (F::from(3u64), F::from(4u64)));
@@ -2425,7 +2441,7 @@ mod r65b_tests {
         let o0 = genesis();
         let e1 = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
         let mut o1 = o0.clone();
-        apply_event(&mut o1, &e1);
+        apply_event_v2(&mut o1, &e1).unwrap();
         let (w, inst) = step(&o0, &o1, &e1);
         let mut w_bad = w.clone();
         w_bad.gv_override = Some((true, F::from(999u64)));
@@ -2443,7 +2459,7 @@ mod r65b_tests {
         let o0 = genesis();
         let e1 = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
         let mut o1 = o0.clone();
-        apply_event(&mut o1, &e1);
+        apply_event_v2(&mut o1, &e1).unwrap();
         let (w, inst) = step(&o0, &o1, &e1);
         let mut w_bad = w.clone();
         w_bad.leaf_version_override = Some((false, F::from(777u64)));
@@ -2644,21 +2660,21 @@ mod r65b_tests {
         assert_eq!(o.agent(&tag_a).unwrap().records.len(), 1);
     }
 
-    /// N13: Genesis validation rejects an Agent whose own policy is false.
+    /// N13: R6.5-B.1 fixed empty-roster Genesis rejects ANY seeded records,
+    /// including a policy-violating pair that R6.5-B previously isolated.
     #[test]
-    fn r65b_n13_genesis_policy_violation_rejected() {
+    fn r65b_n13_genesis_nonempty_records_rejected() {
         let mut o = genesis();
         let tag = o.agents.values().next().unwrap().tag;
         {
-            let state = o.agents.values_mut().next().unwrap();
-            state.records = vec![
+            let records = vec![
                 GrantRecord {
                     id: F::from(1u64),
                     issuer: F::from(10u64),
                     tag,
                     action: ACTION_EXPORT,
                     budget: 10,
-                    epoch: 0,
+                    epoch: 1,
                     status: STATUS_ACTIVE,
                 },
                 GrantRecord {
@@ -2667,46 +2683,52 @@ mod r65b_tests {
                     tag,
                     action: ACTION_DELETE,
                     budget: 10,
-                    epoch: 0,
+                    epoch: 1,
                     status: STATUS_ACTIVE,
                 },
             ];
+            let state = o.agents.values_mut().next().unwrap();
+            state.records = records;
+            state.aggregate = crate::model::Aggregate {
+                c_e: 1,
+                c_d: 1,
+                c_r: 0,
+                b: 20,
+            };
         }
-        // Make the aggregate CONSISTENT with records; only policy P is false.
-        let agg = o.recompute_aggregate(&tag);
-        assert!(!agg.policy_holds());
-        o.agents.values_mut().next().unwrap().aggregate = agg;
+        assert!(!o.recompute_aggregate(&tag).policy_holds());
         assert_eq!(
             o.validate_genesis().unwrap_err().reason,
-            "GENESIS_POLICY_VIOLATION"
+            "GENESIS_RECORDS_NOT_EMPTY"
         );
     }
 
-    /// N14: Genesis validation rejects an aggregate not recomputed from records.
+    /// N14: R6.5-B.1 Genesis auditor requires a zero aggregate in the fixed
+    /// empty-roster model before recomputation and policy checks.
     #[test]
-    fn r65b_n14_genesis_aggregate_mismatch_rejected() {
+    fn r65b_n14_genesis_nonzero_aggregate_rejected() {
         let mut o = genesis();
         let state = o.agents.values_mut().next().unwrap();
         state.aggregate.c_e = 1;
         assert_eq!(
             o.validate_genesis().unwrap_err().reason,
-            "GENESIS_AGGREGATE_MISMATCH"
+            "GENESIS_AGGREGATE_NOT_ZERO"
         );
     }
 
-    /// N15: a first-enrolment REGISTER is historically auto-created by the
-    /// model but can NEVER become a proven R6.5-B transition.
+    /// N15: a first-enrolment REGISTER may still be auto-created by the legacy
+    /// model, but the R6.5-B witness builder now returns a checkable error
+    /// instead of panicking and can never yield a proven transition.
     #[test]
     fn r65b_n15_unregistered_agent_update_not_proven() {
         let before = genesis();
         let mut after = before.clone();
         let e = ev(EventKind::Register, 9, 10, 9, ACTION_EXPORT, 10, 0);
-        apply_event(&mut after, &e); // model auto-create; not a proof boundary
-        let result = catch_unwind(AssertUnwindSafe(|| {
-            build_aasmt_witness(&before, &after, &e)
-        }));
-        assert!(
-            result.is_err(),
+        apply_event(&mut after, &e); // legacy auto-create; not a proof boundary
+        let result = build_aasmt_witness(&before, &after, &e);
+        assert_eq!(
+            result.unwrap_err().reason,
+            "WITNESS_AGENT_NOT_IN_BEFORE",
             "unregistered Agent must not yield an AASMT witness"
         );
     }
@@ -2814,5 +2836,243 @@ mod d_real_proof_tests {
     #[ignore = "expensive K=18 real proof; run explicitly in release mode"]
     fn d_t6_k18_revoke_real_proof() {
         roundtrip(18, "D_T6_K18_REVOKE", true);
+    }
+}
+
+#[cfg(test)]
+mod r65b1_tests {
+    use super::tests::ev;
+    use super::*;
+    use crate::f12::{apply_event, apply_event_v2};
+    use crate::model::{
+        EventKind, GrantRecord, Oracle, ACTION_EXPORT, BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED,
+    };
+
+    fn sealed_oracle() -> Oracle {
+        let mut o = Oracle::new();
+        o.enroll_agent(F::from(7u64)).unwrap();
+        o.enroll_agent(F::from(8u64)).unwrap();
+        o.seal_genesis().unwrap();
+        o
+    }
+
+    fn assert_full_state_unchanged(before: &Oracle, after: &Oracle) {
+        // Oracle derives PartialEq over agents, blinding, local versions,
+        // global_version and the Genesis-sealed flag. Debug is redacted but
+        // equality still compares every private field.
+        assert_eq!(before, after);
+    }
+
+    fn malformed_oracle(record: GrantRecord) -> Oracle {
+        let mut o = Oracle::new();
+        o.enroll_agent(F::from(7u64)).unwrap();
+        o.agents.values_mut().next().unwrap().records.push(record);
+        o
+    }
+
+    #[test]
+    fn r65b1_t01_enroll_before_seal_allowed() {
+        let mut o = Oracle::new();
+        assert!(!o.genesis_sealed());
+        o.enroll_agent(F::from(7u64)).unwrap();
+        o.enroll_agent(F::from(8u64)).unwrap();
+        o.seal_genesis().unwrap();
+        assert!(o.genesis_sealed());
+        assert_eq!(o.global_version(), 0);
+    }
+
+    #[test]
+    fn r65b1_t02_enroll_after_seal_rejected() {
+        let mut o = sealed_oracle();
+        let before = o.clone();
+        let err = o.enroll_agent(F::from(9u64)).unwrap_err();
+        assert_eq!(err.reason, "GENESIS_ALREADY_SEALED");
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
+    fn r65b1_t03_enroll_after_global_version_moved_rejected() {
+        let mut o = Oracle::new();
+        o.enroll_agent(F::from(7u64)).unwrap();
+        o.global_version = 1;
+        let before = o.clone();
+        let err = o.enroll_agent(F::from(8u64)).unwrap_err();
+        assert_eq!(err.reason, "GENESIS_NOT_INITIAL");
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
+    fn r65b1_t04_seal_preserves_global_version() {
+        let mut o = Oracle::new();
+        o.enroll_agent(F::from(7u64)).unwrap();
+        o.seal_genesis().unwrap();
+        assert_eq!(o.global_version(), 0);
+        assert!(o.genesis_sealed());
+    }
+
+    #[test]
+    fn r65b1_t05_unsealed_v2_register_rejected() {
+        let mut o = Oracle::new();
+        o.enroll_agent(F::from(7u64)).unwrap();
+        let e = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
+        let before = o.clone();
+        let err = apply_event_v2(&mut o, &e).unwrap_err();
+        assert_eq!(err.reason, "GENESIS_NOT_SEALED");
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
+    fn r65b1_t06_unregistered_v2_register_rejected() {
+        let mut o = sealed_oracle();
+        let e = ev(EventKind::Register, 9, 10, 9, ACTION_EXPORT, 10, 0);
+        let before = o.clone();
+        let err = apply_event_v2(&mut o, &e).unwrap_err();
+        assert_eq!(err.reason, "AGENT_NOT_ENROLLED");
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
+    fn r65b1_t07_failed_register_does_not_create_agent() {
+        let mut o = sealed_oracle();
+        let e = ev(EventKind::Register, 9, 10, 9, ACTION_EXPORT, 10, 0);
+        let before = o.clone();
+        assert!(apply_event_v2(&mut o, &e).is_err());
+        assert!(o.agent(&F::from(9u64)).is_none());
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
+    fn r65b1_t08_epoch_error_does_not_change_state() {
+        let mut o = sealed_oracle();
+        let e = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 1);
+        let before = o.clone();
+        let err = apply_event_v2(&mut o, &e).unwrap_err();
+        assert_eq!(err.reason, "VERSION_MISMATCH");
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
+    fn r65b1_t09_global_version_overflow_does_not_change_state() {
+        let mut o = sealed_oracle();
+        o.global_version = u64::MAX;
+        let e = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);
+        let before = o.clone();
+        let err = apply_event_v2(&mut o, &e).unwrap_err();
+        assert_eq!(err.reason, "GLOBAL_VERSION_OVERFLOW");
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    fn valid_record() -> GrantRecord {
+        GrantRecord {
+            id: F::from(1u64),
+            issuer: F::from(10u64),
+            tag: F::from(7u64),
+            action: ACTION_EXPORT,
+            budget: 10,
+            epoch: 1,
+            status: STATUS_ACTIVE,
+        }
+    }
+
+    #[test]
+    fn r65b1_t10_malformed_genesis_action_rejected() {
+        let mut r = valid_record();
+        r.action = 99;
+        let mut o = malformed_oracle(r);
+        let before = o.clone();
+        assert_eq!(
+            o.seal_genesis().unwrap_err().reason,
+            "GENESIS_INVALID_ACTION"
+        );
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
+    fn r65b1_t11_malformed_genesis_status_rejected() {
+        let mut r = valid_record();
+        r.status = 99;
+        let mut o = malformed_oracle(r);
+        let before = o.clone();
+        assert_eq!(
+            o.seal_genesis().unwrap_err().reason,
+            "GENESIS_INVALID_STATUS"
+        );
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
+    fn r65b1_t12_malformed_genesis_budget_rejected() {
+        let mut r = valid_record();
+        r.budget = BUDGET_MAX + 1;
+        let mut o = malformed_oracle(r);
+        let before = o.clone();
+        assert_eq!(
+            o.seal_genesis().unwrap_err().reason,
+            "GENESIS_BUDGET_OUT_OF_RANGE"
+        );
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
+    fn r65b1_t13_malformed_genesis_epoch_rejected() {
+        let mut r = valid_record();
+        r.epoch = 0;
+        let mut o = malformed_oracle(r);
+        let before = o.clone();
+        assert_eq!(
+            o.seal_genesis().unwrap_err().reason,
+            "GENESIS_INVALID_EPOCH"
+        );
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
+    fn r65b1_t14_genesis_record_status_vocabulary_is_revoked() {
+        let mut r = valid_record();
+        r.status = STATUS_REVOKED;
+        let o = malformed_oracle(r);
+        assert_eq!(
+            o.validate_genesis().unwrap_err().reason,
+            "GENESIS_RECORDS_NOT_EMPTY"
+        );
+    }
+
+    #[test]
+    fn r65b1_t15_tag_key_mismatch_rejected() {
+        let mut o = Oracle::new();
+        o.enroll_agent(F::from(7u64)).unwrap();
+        let state = o.agents.values().next().unwrap().clone();
+        o.agents.insert("tampered-key".to_string(), state);
+        let before = o.clone();
+        assert_eq!(
+            o.seal_genesis().unwrap_err().reason,
+            "GENESIS_TAG_KEY_MISMATCH"
+        );
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
+    fn r65b1_t16_seal_after_global_version_moved_rejected() {
+        let mut o = Oracle::new();
+        o.enroll_agent(F::from(7u64)).unwrap();
+        o.global_version = 1;
+        let before = o.clone();
+        assert_eq!(
+            o.seal_genesis().unwrap_err().reason,
+            "GENESIS_GLOBAL_VERSION_NOT_ZERO"
+        );
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
+    fn r65b1_t17_witness_builder_returns_error_for_unregistered_agent() {
+        let before = sealed_oracle();
+        let mut after = before.clone();
+        let e = ev(EventKind::Register, 9, 10, 9, ACTION_EXPORT, 10, 0);
+        apply_event(&mut after, &e); // legacy auto-create; not a V2 update
+        assert_eq!(
+            build_aasmt_witness(&before, &after, &e).unwrap_err().reason,
+            "WITNESS_AGENT_NOT_IN_BEFORE"
+        );
     }
 }

@@ -1,0 +1,56 @@
+R6.5-J.2 — VerifyingKey pinned representation comparison
+Parent commit: 6c261198498fd157c7cb7e24f60ed18c6bba6d64
+Branch: r6-5j2-without-witnesses-layout-audit
+
+[Scope]
+Shared Params: results/R6.5-I/params-k18.bin
+Params SHA256 (verified externally, J.1.1): 50645fa7a51508a3fe9e34b5b34ee31bfe6a19891364b682d801b3ca265afe33
+Scenario: sealed Genesis N=8, target tag=1000, REGISTER id=100, epoch=0, budget=20, issuer=7, ACTION_EXPORT
+Witness path: identical J.1/J.1.1 production build_aasmt_witness() via apply_event_v2
+K=18; Vesta; halo2_proofs 0.4.0; no multicore
+Processes: two strictly separate invocations; filled exited fully before witnessless started
+Prohibited operations: keygen_pk=0, create_proof=0, verify_proof=0, Params regeneration=0, production-circuit change=0
+
+[Process results]
+mode=filled
+  pid=27624
+  witness_is_some=true
+  keygen_vk_status=OK
+  keygen_vk_calls=1
+  elapsed_ms=143018
+  peak_ws_mb=1914.617
+  peak_private_mb=1910.270
+  exit_code=0
+mode=witnessless
+  pid=26220
+  witness_is_none=true
+  keygen_vk_status=OK
+  keygen_vk_calls=1
+  elapsed_ms=136387
+  peak_ws_mb=1882.305
+  peak_private_mb=1878.160
+  exit_code=0
+Note: both processes were rerun with the final rustfmt-formatted driver source;
+this log is from that final-source run, not from the pre-format build.
+
+[Pinned representation]
+Method: format!("{:?}", vk.pinned()) for each VerifyingKey; strings extracted verbatim from results/R6.5-J.2/main.txt between PINNED_BEGIN/PINNED_END; SHA256 computed over exact UTF-8 string bytes with Python hashlib. No DefaultHasher, no plain format!("{:?}", vk).
+filled:
+  length_bytes=78069
+  sha256=5e78f5be217a989bd215af1b7269da846b45b745c45d29417b154f9f8e35fbe1
+witnessless:
+  length_bytes=86415
+  sha256=a55d13b765ec3b8fd81af0e104e62b3185761328a1d0297d1a38b8b950094b8a
+direct_byte_equal=false
+first_difference_byte_offset=375
+first_difference_context:
+  filled:     }, cs: PinnedConstraintSystem { num_fixed_columns: 22, num_advice_columns: 87, num_instance_columns: 1, num_selectors: 19, gates: [Product(Fixed { query_index: 19, column_index: 19, rotation: Rota
+  witnessless:}, cs: PinnedConstraintSystem { num_fixed_columns: 18, num_advice_columns: 87, num_instance_columns: 1, num_selectors: 19, gates: [Product(Fixed { query_index: 16, column_index: 16, rotation: Rota
+
+[Interpretation]
+The two pinned VerifyingKey representations are not byte-identical. The witnessless synthesis has fewer fixed columns (18 vs 22) and shifted fixed-query indices, consistent with the source-audit finding that synthesize() returns after the two lookup tables and does not execute the base region, epoch binding, AASMT walks, arithmetic/root/version regions, leaf hashes, outer walks or seven instance bindings.
+This is structural layout evidence only. The SHA256 values are digests of a Debug representation, not a cryptographic security proof. No witnessless VK was used to generate or verify a proof in this stage.
+GO-J.1 remains unaffected: J.1 generated its formal VK/PK from a filled T0 circuit and never called without_witnesses().
+
+[Decision]
+CONFIRMED-INCOMPLETE

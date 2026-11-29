@@ -1,0 +1,67 @@
+R6.5-J.2 — B1 without_witnesses layout audit (read-only source evidence)
+Parent commit: 6c261198498fd157c7cb7e24f60ed18c6bba6d64
+File audited: src/aasmt_circuit.rs
+Halo2 lock: halo2_proofs = 0.4.0 (Cargo.toml:10)
+
+[1] without_witnesses
+src/aasmt_circuit.rs:716-718
+    fn without_witnesses(&self) -> Self {
+        Self { witness: None }
+    }
+It removes the witness value; it does not itself build a layout.
+
+[2] synthesize early return
+src/aasmt_circuit.rs:1113  fn synthesize(...)
+src/aasmt_circuit.rs:1117-1144  two assign_table calls:
+    "range_0_100"  (line 1117)
+    "limb_16bit"   (line 1131)
+src/aasmt_circuit.rs:1146-1149
+    let w = match &self.witness {
+        Some(w) => w,
+        None => return Ok(()),
+    };
+Therefore witness=None returns immediately after the two lookup tables; all
+subsequent assignments, copy relations, fixed assignments and instance
+bindings are absent from the synthesized layout.
+
+[3] Layout steps skipped on the witnessless path
+Gate definitions remain in configure(); the following EXECUTION paths are not
+performed when witness=None:
+- key_source: function src/aasmt_circuit.rs:1571-1579; calls at 1166-1167.
+- key_bit_decompose / key_bits: function src/aasmt_circuit.rs:345-395; calls
+  at 1168-1169. Includes key_acc_bind (394) and canonical_range (399).
+- base: region src/aasmt_circuit.rs:1172-... (name "base"), including all
+  non-root witness assignments and the record_epoch_new advice cell (ren).
+- epoch binding: gate created at src/aasmt_circuit.rs:889; its witness cells
+  are assigned only inside the base region, so it is not laid out in the
+  witnessless path.
+- aasmt_old: config.walk_aasmt(..., "aasmt_old") at src/aasmt_circuit.rs:1340.
+- aasmt_new: config.walk_aasmt(..., "aasmt_new") at src/aasmt_circuit.rs:1351.
+- arith_root_binding: region src/aasmt_circuit.rs:1356-... (name at 1357).
+- version_u64_range: region src/aasmt_circuit.rs:1423-1432 (name at 1424).
+- cq_old: src/aasmt_circuit.rs:1434-1451; hash call at 1451 ("cq_old").
+- cq_new: src/aasmt_circuit.rs:1453-1470; hash call at 1470 ("cq_new").
+- agent_old: src/aasmt_circuit.rs:1478-1501; hash call at 1501 ("agent_old").
+- agent_new: src/aasmt_circuit.rs:1503-1526; hash call at 1526 ("agent_new").
+- outer_old: config.walk_outer(..., "outer_old") at src/aasmt_circuit.rs:1530-1534.
+- outer_new: config.walk_outer(..., "outer_new") at src/aasmt_circuit.rs:1543-1547.
+- seven constrain_instance calls: src/aasmt_circuit.rs:1551-1563, indices
+  0=global_old, 1=global_new, 2=c_event, 3=GV_old, 4=GV_new, 5=C_Q_old,
+  6=C_Q_new. None are executed in the witnessless path.
+
+[4] Halo2 0.4.0 keygen call semantics (locked source)
+/c/Users/dell/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/
+halo2_proofs-0.4.0/src/plonk/keygen.rs
+- keygen_vk: line 189; create_domain at 198; Assembly at 204-211;
+  ConcreteCircuit::FloorPlanner::synthesize at 213-217 uses the circuit
+  passed by the caller.
+- keygen_pk: line 251; configure at 260-261; Assembly at 269-273; synthesize
+  later with the caller-provided circuit.
+Neither function calls Circuit::without_witnesses(). The API name does not
+imply an automatic witnessless synthesis.
+
+[5] Consequence for J.1
+J.1 generated its formal VK/PK from AasmtCircuit { witness: Some(w0.clone()) }
+and did not call without_witnesses() for keygen. Therefore this early-return
+defect did not participate in J.1's K18 keygen/prove/verify path. GO-J.1 is
+not retracted by this audit.

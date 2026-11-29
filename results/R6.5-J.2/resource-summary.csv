@@ -1,0 +1,7 @@
+mode,stage,elapsed_ms,peak_ws_mb,peak_private_mb,samples
+filled,scenario_t0,1086,9.875,2.371,22
+filled,params_load,2299,42.012,34.465,46
+filled,keygen_vk,143018,1914.617,1910.270,2841
+witnessless,scenario_t0,1099,9.859,2.367,22
+witnessless,params_load,2311,42.992,35.469,46
+witnessless,keygen_vk,136387,1882.305,1878.160,2710

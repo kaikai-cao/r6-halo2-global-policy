@@ -57,6 +57,9 @@ fn main() {
         "SCENARIO,R6.5-G,full_step=true,inner_aasmt_levels=256,mockprover_only=true,real_proof=false,K17_K18_K19_REAL=false"
     );
     println!("NOTE,circuit_k_for_mockprover={K} (NOT a real proof K)");
+    println!(
+        "NOTE,R6.5-G.1,index_acc_chain_closed=true,index_cell_eq_explicit=true,u64_range_negative_fixture=true"
+    );
 
     // ---- E1: honest REGISTER/REVOKE + P2 tampering ----
     let before = sealed_genesis(8);

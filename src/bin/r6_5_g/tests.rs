@@ -5,6 +5,7 @@ use ff::Field;
 use halo2_proofs::dev::{MockProver, VerifyFailure};
 use halo2_proofs::plonk::Circuit;
 use pasta_curves::pallas::Base as F;
+use r6f_halo2_state_transition::aasmt::AasmtTree;
 
 use crate::full_step::{g_step_metadata, GStepCircuit};
 use crate::host::{
@@ -12,7 +13,8 @@ use crate::host::{
     GScenario,
 };
 use crate::roster::{
-    build_full_roster, verify_with_anchor, FullRoster, TrustedRosterAnchor, VerifyError,
+    b2_leaf as b2_leaf_host, build_full_roster, roster_leaf as roster_leaf_host,
+    verify_with_anchor, FullRoster, TrustedRosterAnchor, VerifyError,
 };
 
 const K: u32 = 18;
@@ -211,8 +213,24 @@ fn g16_global_version_jump_rejected() {
 #[test]
 fn g17_u64_overflow_rejected() {
     let (mut s, _) = honest_register();
-    s.instance[4] = F::from(u64::MAX) + F::from(2u64);
-    assert!(run(&s).is_err());
+    // The witness and the public instance agree: GV_old = u64::MAX and
+    // GV_new = 2^64 (as a field element). The arithmetic increment gate is
+    // therefore satisfied in the field, and the only expected failure is the
+    // u64 range gadget rejecting the 2^64 limb decomposition.
+    let gv_new = F::from(u64::MAX) + F::ONE;
+    s.witness.global_version_old = u64::MAX;
+    s.witness.gv_override = Some((false, gv_new));
+    s.instance[3] = F::from(u64::MAX);
+    s.instance[4] = gv_new;
+    let errs = run(&s).expect_err("out-of-u64 GV_new must be rejected");
+    let detail = format!("{errs:?}");
+    assert!(
+        detail.contains("u64 limb recombination")
+            || errs
+                .iter()
+                .any(|e| matches!(e, VerifyFailure::Lookup { .. })),
+        "failure must come from the u64 range gadget, not instance mismatch"
+    );
 }
 
 #[test]
@@ -246,8 +264,10 @@ fn g20_metadata_is_reported() {
 
 #[test]
 fn g21_without_witnesses_preserves_circuit_shape() {
-    // without_witnesses() must keep the same ConstraintSystem shape (columns,
-    // selectors, instance count) so a single VK/PK can serve all witnesses.
+    // without_witnesses() and configure() keep the same ConstraintSystem shape.
+    // This is shape-only evidence: synthesize() returns early without witness,
+    // so this test does NOT claim real VK/PK proving-key reuse. H must verify
+    // that with actual keygen/prove for two filled events.
     use crate::full_step::GStepCircuit;
     use halo2_proofs::plonk::ConstraintSystem;
     let mut cs1 = ConstraintSystem::<F>::default();
@@ -290,4 +310,81 @@ fn g22_different_tag_and_index_same_shape() {
             "honest register at index {index} must pass"
         );
     }
+}
+
+#[test]
+fn g23_new_index_bits_spoofed_as_zero_rejected() {
+    // Concrete attack shape from the G review: old index 0, new index 1, but
+    // the NEW path bits remain [0,0,0]. The new instance root is recomputed so
+    // that the fold is self-consistent; the rejection must come from the
+    // index-cell equality and the closed accumulator chain.
+    let before = sealed_genesis(N);
+    let roster = roster8();
+    let (ev, after) = register_step(&before, 0, 501, 40);
+    let mut s = build_step(&before, &after, &ev, &roster, VERSION);
+
+    s.witness.index_new_override = Some(1);
+    s.witness.index_new_bits_override = Some(vec![false; 3]);
+    let spoof_path: Vec<(F, bool)> = s
+        .witness
+        .old_b2_path
+        .iter()
+        .map(|(sib, _)| (*sib, false))
+        .collect();
+    s.witness.new_b2_path_override = Some(spoof_path.clone());
+
+    let agent = after.agent(&tag_at(0)).expect("agent 0");
+    let inner_root = AasmtTree::of_agent(agent).root().0;
+    let cq = agent.aggregate.commitment(agent.aggregate_blinding);
+    let spoofed_leaf = b2_leaf_host(1, tag_at(0), inner_root, cq, F::from(agent.version));
+    s.instance[1] = b2_global_tree(&before, &roster).fold_path(spoofed_leaf, &spoof_path);
+
+    assert!(
+        run(&s).is_err(),
+        "new index 1 with index-0 path bits must be rejected"
+    );
+}
+
+#[test]
+fn g24_index_bit_decomposition_inconsistency_rejected() {
+    // Both old/new index cells remain 1 and both bit vectors are spoofed to
+    // [0,0,0]. Old/new bit equality therefore passes, isolating the closed
+    // accumulator chain: acc_next must equal index_cell = 1, but folds to 0.
+    let before = sealed_genesis(N);
+    let roster = roster8();
+    let (ev, after) = register_step(&before, 1, 502, 40);
+    let mut s = build_step(&before, &after, &ev, &roster, VERSION);
+
+    let spoof_bits = vec![false; 3];
+    s.witness.index_old_bits_override = Some(spoof_bits.clone());
+    s.witness.index_new_bits_override = Some(spoof_bits);
+    let spoof_b2_path: Vec<(F, bool)> = s
+        .witness
+        .old_b2_path
+        .iter()
+        .map(|(sib, _)| (*sib, false))
+        .collect();
+    let spoof_roster_path: Vec<(F, bool)> = s
+        .witness
+        .roster_path
+        .iter()
+        .map(|(sib, _)| (*sib, false))
+        .collect();
+    s.witness.new_b2_path_override = Some(spoof_b2_path.clone());
+    s.witness.roster_path_override = Some(spoof_roster_path.clone());
+
+    let before_tree = b2_global_tree(&before, &roster);
+    let after_tree = b2_global_tree(&after, &roster);
+    s.instance[0] = before_tree.fold_path(before_tree.get(1), &spoof_b2_path);
+    s.instance[1] = after_tree.fold_path(after_tree.get(1), &spoof_b2_path);
+    s.instance[7] = roster
+        .tree
+        .fold_path(roster_leaf_host(1, tag_at(1)), &spoof_roster_path);
+
+    let errs = run(&s).expect_err("index/bit decomposition mismatch must be rejected");
+    assert!(
+        errs.iter()
+            .any(|e| matches!(e, VerifyFailure::Permutation { .. })),
+        "failure must include the accumulator-to-index copy constraint"
+    );
 }

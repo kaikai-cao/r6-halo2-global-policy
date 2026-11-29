@@ -96,6 +96,12 @@ pub struct GStepWitness {
     /// R6.5-G negative fixtures. Each injects attacker-controlled data into an
     /// advice cell; none adds or relaxes a gate.
     pub index_new_override: Option<u64>,
+    /// R6.5-G.1 negative fixture: independently replace the OLD/NEW index
+    /// bit vectors used by the indexed-tree folds. Honest witnesses leave
+    /// these `None`, so bits come from the canonical `roster_index`. This
+    /// injects witness bits only; it never adds or relaxes a gate.
+    pub index_old_bits_override: Option<Vec<bool>>,
+    pub index_new_bits_override: Option<Vec<bool>>,
     pub leaf_tag_override: Option<F>,
     pub event_tag_override: Option<F>,
     pub roster_tag_override: Option<F>,
@@ -127,6 +133,14 @@ impl fmt::Debug for GStepWitness {
             .field("old_b2_path_len", &self.old_b2_path.len())
             .field("roster_path_len", &self.roster_path.len())
             .field("index_new_override", &self.index_new_override)
+            .field(
+                "index_old_bits_override",
+                &self.index_old_bits_override.is_some(),
+            )
+            .field(
+                "index_new_bits_override",
+                &self.index_new_bits_override.is_some(),
+            )
             .field("leaf_tag_override", &self.leaf_tag_override.is_some())
             .field("event_tag_override", &self.event_tag_override.is_some())
             .field("roster_tag_override", &self.roster_tag_override.is_some())
@@ -164,6 +178,8 @@ impl GStepWitness {
             old_b2_path: Vec::new(),
             roster_path: Vec::new(),
             index_new_override: None,
+            index_old_bits_override: None,
+            index_new_bits_override: None,
             leaf_tag_override: None,
             event_tag_override: None,
             roster_tag_override: None,
@@ -754,26 +770,42 @@ impl GStepConfig {
         Ok((cur, out_peers))
     }
 
-    /// R6.5-G: decompose a short roster index into `d` boolean advice bits,
-    /// bind the accumulator to the index cell, and return the bit cells.
+    /// R6.5-G.1: decompose a short roster index into `d` boolean advice bits
+    /// and bind the FULL accumulator chain to `index_cell`:
+    ///
+    ///   acc_0 = 0
+    ///   acc_next_i = acc_i + bit_i * 2^i        (enforced by q_idx gate)
+    ///   acc_next_i = acc_{i+1}                   (copy constraints)
+    ///   acc_next_{d-1} = index_cell             (copy constraint)
+    ///
+    /// A host-computed fallback value is never used as the binding target.
     fn index_bits<L: Layouter<F>>(
         &self,
         layouter: &mut L,
         index_cell: &AssignedCell<F, F>,
         index_value: u64,
         d: usize,
+        bits_override: Option<&[bool]>,
         name: &str,
     ) -> Result<Vec<AssignedCell<F, F>>, Error> {
-        let (bits, acc_last) = layouter.assign_region(
+        if let Some(bits) = bits_override {
+            assert_eq!(bits.len(), d, "index bit override length mismatch");
+        }
+        let bits = layouter.assign_region(
             || format!("{name}_bits"),
             |mut region| {
                 let mut out = Vec::with_capacity(d);
+                let mut acc_cells = Vec::with_capacity(d);
+                let mut next_cells = Vec::with_capacity(d);
                 let mut pow = F::ONE;
                 let mut acc_value = F::ZERO;
                 for i in 0..d {
                     self.q_idx.enable(&mut region, i)?;
-                    let bit = ((index_value >> i) & 1) == 1;
-                    region.assign_advice(
+                    let bit = match bits_override {
+                        Some(over) => over[i],
+                        None => ((index_value >> i) & 1) == 1,
+                    };
+                    let acc_cell = region.assign_advice(
                         || format!("idx_acc_{i}"),
                         self.idx_acc,
                         i,
@@ -792,30 +824,28 @@ impl GStepConfig {
                         || Value::known(pow),
                     )?;
                     let next_value = acc_value + if bit { pow } else { F::ZERO };
-                    region.assign_advice(
+                    let next_cell = region.assign_advice(
                         || format!("idx_acc_next_{i}"),
                         self.idx_acc_next,
                         i,
                         || Value::known(next_value),
                     )?;
+                    acc_cells.push(acc_cell);
+                    next_cells.push(next_cell);
                     out.push(bit_cell);
                     acc_value = next_value;
                     pow = pow + pow;
                 }
-                Ok((out, acc_value))
-            },
-        )?;
-        // Bind the final accumulator back to the index advice cell.
-        layouter.assign_region(
-            || format!("{name}_acc_bind"),
-            |mut region| {
-                let last = region.assign_advice(
-                    || "idx_acc_last",
-                    self.idx_acc,
-                    0,
-                    || Value::known(acc_last),
-                )?;
-                region.constrain_equal(last.cell(), index_cell.cell())
+                if d == 0 {
+                    region.constrain_constant(index_cell.cell(), F::ZERO)?;
+                } else {
+                    region.constrain_constant(acc_cells[0].cell(), F::ZERO)?;
+                    for i in 0..d - 1 {
+                        region.constrain_equal(next_cells[i].cell(), acc_cells[i + 1].cell())?;
+                    }
+                    region.constrain_equal(next_cells[d - 1].cell(), index_cell.cell())?;
+                }
+                Ok(out)
             },
         )?;
         Ok(bits)
@@ -1870,6 +1900,7 @@ impl Circuit<F> for GStepCircuit {
             &index_old_cell,
             index_old_value as u64,
             d,
+            w.index_old_bits_override.as_deref(),
             "b2_old",
         )?;
         let index_new_bits = config.index_bits(
@@ -1877,7 +1908,13 @@ impl Circuit<F> for GStepCircuit {
             &index_new_cell,
             index_new_value as u64,
             d,
+            w.index_new_bits_override.as_deref(),
             "b2_new",
+        )?;
+        // R6.5-G.1: bind the index advice cells themselves, not just bits.
+        layouter.assign_region(
+            || "b2_index_cell_eq",
+            |mut region| region.constrain_equal(index_old_cell.cell(), index_new_cell.cell()),
         )?;
         // old/new index bit equality
         for i in 0..d {
@@ -1914,7 +1951,7 @@ impl Circuit<F> for GStepCircuit {
         };
         let agent_new = config.b2_leaf(
             &mut layouter,
-            index_new_cell,
+            index_new_cell.clone(),
             leaf_tag_cell,
             inner_new_h,
             cq_new.clone(),

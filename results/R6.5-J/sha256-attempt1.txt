@@ -1,0 +1,3 @@
+83f048e93af39f5de834a90256c10775a449fbbbcb665ee6f6c564e46f2d080e *results/R6.5-J/t0-register-proof-attempt1.bin
+05ad08b10c812cfd37d499b381327f892ff89ad71e48245842136259f07e29b0 *results/R6.5-J/main-attempt1.txt
+988f86ac6edcdb06e9cb89e09c469991052b85f3d7f5431b83ab969801b86661 *results/R6.5-J/resource-samples-attempt1.csv

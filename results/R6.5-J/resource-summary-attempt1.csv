@@ -1,0 +1,11 @@
+scheme,stage,elapsed_ms,peak_ws_mb,peak_private_mb,samples
+SHARED,scenario_oracle,391,9.793,2.102,7
+T0,scenario_witness,1825,13.570,2.441,36
+T1,scenario_witness,2118,13.660,2.527,42
+T0,mock_prover,18554,2091.773,2094.008,365
+T1,mock_prover,15553,2091.852,2094.551,306
+SHARED,params_k18,4204,46.605,35.891,83
+SHARED,keygen_vk,252576,1918.664,1914.871,4953
+SHARED,keygen_pk,193687,10768.715,10778.934,3789
+T0,create_proof,659622,20336.395,34481.273,12949
+T0,verify_proof,3103,989.688,9338.242,61

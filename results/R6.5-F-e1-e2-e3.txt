@@ -1,0 +1,252 @@
+warning: unused import: `PrimeField`
+  --> src\aasmt.rs:17:17
+   |
+17 | use ff::{Field, PrimeField};
+   |                 ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `Fixed` and `dev::MockProver`
+  --> src\agg_circuit.rs:15:5
+   |
+15 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+16 |     plonk::{
+17 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: unused import: `ACTION_DELETE`
+  --> src\agg_circuit.rs:24:20
+   |
+24 | use crate::model::{ACTION_DELETE, ACTION_EXPORT, BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED};
+   |                    ^^^^^^^^^^^^^
+
+warning: unused import: `reg_event`
+  --> src\f12.rs:24:5
+   |
+24 |     reg_event, AgentState, Aggregate, EventKind, ModelError, Oracle, RegistryEvent, ACTION_EXPORT,
+   |     ^^^^^^^^^
+
+warning: unused import: `dev::MockProver`
+  --> src\full_circuit.rs:28:5
+   |
+28 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+
+warning: unused import: `field_to_hex`
+  --> src\full_circuit.rs:37:60
+   |
+37 | use crate::field::{d_aggregate, d_event, d_node, d_record, field_to_hex, poseidon};
+   |                                                            ^^^^^^^^^^^^
+
+warning: unused import: `dev::MockProver`
+  --> src\path_circuit.rs:19:5
+   |
+19 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+
+warning: unused import: `crate::smt::SparseMerkleTree`
+  --> src\path_circuit.rs:29:5
+   |
+29 | use crate::smt::SparseMerkleTree;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `Fixed` and `dev::MockProver`
+  --> src\transition_circuit.rs:27:5
+   |
+27 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+28 |     plonk::{
+29 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: unused import: `ACTION_EXPORT`
+  --> src\transition_circuit.rs:38:44
+   |
+38 |     Aggregate, GrantRecord, RegistryEvent, ACTION_EXPORT, BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED,
+   |                                            ^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+   --> src\aasmt_circuit.rs:988:17
+    |
+988 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+    |                 ----^
+    |                 |
+    |                 help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src\aasmt_circuit.rs:1002:17
+     |
+1002 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+
+warning: unused variable: `g`
+    --> src\aasmt_circuit.rs:1002:17
+     |
+1002 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `g`
+   --> src\aasmt_circuit.rs:988:17
+    |
+988 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+    |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `old_hash`
+    --> src\aasmt_circuit.rs:1281:13
+     |
+1281 |             old_hash,
+     |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_old_hash`
+
+warning: fields `wn` and `input` are never read
+   --> src\aasmt_circuit.rs:215:5
+    |
+183 | pub struct AasmtConfig {
+    |            ----------- fields in this struct
+...
+215 |     wn: [Column<Advice>; 3],
+    |     ^^
+216 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `AasmtConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `witness_register` is never used
+   --> src\agg_circuit.rs:321:4
+    |
+321 | fn witness_register(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `instance_of` is never used
+   --> src\agg_circuit.rs:350:4
+    |
+350 | fn instance_of(w: &AggWitness) -> Vec<Vec<F>> {
+    |    ^^^^^^^^^^^
+
+warning: fields `root_cell`, `input`, and `const_col` are never read
+   --> src\full_circuit.rs:287:5
+    |
+254 | pub struct FullConfig {
+    |            ---------- fields in this struct
+...
+287 |     root_cell: Column<Advice>,
+    |     ^^^^^^^^^
+288 |     input: Column<Advice>,
+    |     ^^^^^
+289 |     const_col: Column<Fixed>,
+    |     ^^^^^^^^^
+    |
+    = note: `FullConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: constant `PALLAS_P_LE` is never used
+  --> src\full_key_circuit.rs:49:7
+   |
+49 | const PALLAS_P_LE: [u8; 32] = [
+   |       ^^^^^^^^^^^
+
+warning: field `input` is never read
+   --> src\full_key_circuit.rs:230:5
+    |
+198 | pub struct FullKeyConfig {
+    |            ------------- field in this struct
+...
+230 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `FullKeyConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: function `node_hash` is never used
+  --> src\path_circuit.rs:33:4
+   |
+33 | fn node_hash(left: F, right: F) -> F {
+   |    ^^^^^^^^^
+
+warning: field `input` is never read
+   --> src\transition_circuit.rs:258:5
+    |
+235 | pub struct StepConfig {
+    |            ---------- field in this struct
+...
+258 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `StepConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: `r6f-halo2-state-transition` (lib) generated 23 warnings (run `cargo fix --lib -p r6f-halo2-state-transition` to apply 15 suggestions)
+   Compiling r6f-halo2-state-transition v0.1.0 (D:\Research\r6-halo2-global-policy)
+warning: methods `fold_path` and `depth` are never used
+   --> src\bin\r6_5_f\comparator.rs:114:12
+    |
+ 76 | impl IndexedTree {
+    | ---------------- methods in this implementation
+...
+114 |     pub fn fold_path(&self, leaf: F, path: &[(F, bool)]) -> F {
+    |            ^^^^^^^^^
+...
+127 |     pub fn depth(&self) -> usize {
+    |            ^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `out` is never read
+   --> src\bin\r6_5_f\comparator.rs:199:5
+    |
+192 | pub struct OuterConfig {
+    |            ----------- field in this struct
+...
+199 |     out: Column<Advice>,
+    |     ^^^
+    |
+    = note: `OuterConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: `r6f-halo2-state-transition` (bin "r6_5_f") generated 2 warnings
+    Finished `release` profile [optimized] target(s) in 2.92s
+     Running `target\release\r6_5_f.exe`
+SCENARIO,R6.5-F,comparator_only=true,real_proof=false,K17_K18_K19=false
+CHECK,name=B1_honest,condition_met=true,expected=true,pass=true
+B1_VERIFY_FAIL,[Permutation { column: Column { column_type: Advice, index: 1 }, location: InRegion { region: Region { index: 34, name: "b1_old_select_3" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 1 }, location: InRegion { region: Region { index: 1826, name: "b1_new_select_3" }, offset: 0 } }]
+CHECK,name=B1_real_b_subtree_change,condition_met=true,expected=true,pass=true
+E1,scheme=B1,k=18,mockprover_honest_ms=2110
+CHECK,name=B2_honest_div2,condition_met=true,expected=true,pass=true
+B2_VERIFY_FAIL,[Permutation { column: Column { column_type: Advice, index: 1 }, location: InRegion { region: Region { index: 44, name: "b2_old_select_2" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 1 }, location: InRegion { region: Region { index: 65, name: "b2_new_select_2" }, offset: 0 } }]
+CHECK,name=B2_real_b_subtree_change_div2,condition_met=true,expected=true,pass=true
+E1,scheme=B2,index_a=0,index_b=4,divergence_level=2,k=12,mockprover_honest_ms=41
+CHECK,name=B2_honest_div1,condition_met=true,expected=true,pass=true
+B2_VERIFY_FAIL,[Permutation { column: Column { column_type: Advice, index: 1 }, location: InRegion { region: Region { index: 37, name: "b2_old_select_1" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 1 }, location: InRegion { region: Region { index: 58, name: "b2_new_select_1" }, offset: 0 } }]
+CHECK,name=B2_real_b_subtree_change_div1,condition_met=true,expected=true,pass=true
+E1,scheme=B2,index_a=0,index_b=2,divergence_level=1,k=12,mockprover_honest_ms=41
+CHECK,name=B2_honest_div0,condition_met=true,expected=true,pass=true
+B2_VERIFY_FAIL,[Permutation { column: Column { column_type: Advice, index: 1 }, location: InRegion { region: Region { index: 30, name: "b2_old_select_0" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 1 }, location: InRegion { region: Region { index: 51, name: "b2_new_select_0" }, offset: 0 } }]
+CHECK,name=B2_real_b_subtree_change_div0,condition_met=true,expected=true,pass=true
+E1,scheme=B2,index_a=0,index_b=1,divergence_level=0,k=12,mockprover_honest_ms=43
+B2_VERIFY_FAIL,[Permutation { column: Column { column_type: Advice, index: 9 }, location: InRegion { region: Region { index: 4, name: "b2_event_tag" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 18 }, location: InRegion { region: Region { index: 19, name: "add input for domain ConstantLength<6>" }, offset: 1 } }]
+CHECK,name=B2_event_tag_mismatch,condition_met=true,expected=true,pass=true
+B2_VERIFY_FAIL,[Permutation { column: Column { column_type: Advice, index: 9 }, location: InRegion { region: Region { index: 4, name: "b2_event_tag" }, offset: 0 } }, Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 0 } }, Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }, Permutation { column: Column { column_type: Advice, index: 18 }, location: InRegion { region: Region { index: 50, name: "permute state" }, offset: 36 } }, Permutation { column: Column { column_type: Advice, index: 18 }, location: InRegion { region: Region { index: 71, name: "permute state" }, offset: 36 } }, Permutation { column: Column { column_type: Advice, index: 18 }, location: InRegion { region: Region { index: 81, name: "add input for domain ConstantLength<3>" }, offset: 1 } }]
+CHECK,name=B2_leaf_tag_mismatch,condition_met=true,expected=true,pass=true
+B2_VERIFY_FAIL,[Permutation { column: Column { column_type: Advice, index: 17 }, location: InRegion { region: Region { index: 75, name: "b2_index_bits_acc" }, offset: 2 } }, Permutation { column: Column { column_type: Advice, index: 9 }, location: InRegion { region: Region { index: 0, name: "b2_leaf_index" }, offset: 0 } }, Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 0 } }, Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }, Permutation { column: Column { column_type: Advice, index: 18 }, location: InRegion { region: Region { index: 50, name: "permute state" }, offset: 36 } }, Permutation { column: Column { column_type: Advice, index: 18 }, location: InRegion { region: Region { index: 71, name: "permute state" }, offset: 36 } }, Permutation { column: Column { column_type: Advice, index: 19 }, location: InRegion { region: Region { index: 17, name: "add input for domain ConstantLength<6>" }, offset: 1 } }, Permutation { column: Column { column_type: Advice, index: 19 }, location: InRegion { region: Region { index: 79, name: "add input for domain ConstantLength<3>" }, offset: 1 } }]
+CHECK,name=B2_index_mismatch,condition_met=true,expected=true,pass=true
+B2_VERIFY_FAIL,[Permutation { column: Column { column_type: Advice, index: 17 }, location: InRegion { region: Region { index: 75, name: "b2_index_bits_acc" }, offset: 2 } }, Permutation { column: Column { column_type: Advice, index: 9 }, location: InRegion { region: Region { index: 0, name: "b2_leaf_index" }, offset: 0 } }, Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 0 } }, Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }, Permutation { column: Column { column_type: Advice, index: 18 }, location: InRegion { region: Region { index: 50, name: "permute state" }, offset: 36 } }, Permutation { column: Column { column_type: Advice, index: 18 }, location: InRegion { region: Region { index: 71, name: "permute state" }, offset: 36 } }, Permutation { column: Column { column_type: Advice, index: 19 }, location: InRegion { region: Region { index: 17, name: "add input for domain ConstantLength<6>" }, offset: 1 } }, Permutation { column: Column { column_type: Advice, index: 19 }, location: InRegion { region: Region { index: 79, name: "add input for domain ConstantLength<3>" }, offset: 1 } }]
+CHECK,name=B2_index_out_of_range,condition_met=true,expected=true,pass=true
+B2_VERIFY_FAIL,[Permutation { column: Column { column_type: Advice, index: 2 }, location: InRegion { region: Region { index: 51, name: "b2_new_select_0" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 15 }, location: InRegion { region: Region { index: 75, name: "b2_index_bits_acc" }, offset: 0 } }, Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }, Permutation { column: Column { column_type: Advice, index: 18 }, location: InRegion { region: Region { index: 71, name: "permute state" }, offset: 36 } }]
+CHECK,name=B2_new_index_bits_mismatch,condition_met=true,expected=true,pass=true
+B2_VERIFY_FAIL,[Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 0 } }, Permutation { column: Column { column_type: Advice, index: 18 }, location: InRegion { region: Region { index: 50, name: "permute state" }, offset: 36 } }]
+CHECK,name=B2_old_root_mismatch,condition_met=true,expected=true,pass=true
+B2_VERIFY_FAIL,[Permutation { column: Column { column_type: Advice, index: 2 }, location: InRegion { region: Region { index: 44, name: "b2_old_select_2" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 2 }, location: InRegion { region: Region { index: 97, name: "b2_roster_select_2" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 19 }, location: InRegion { region: Region { index: 17, name: "add input for domain ConstantLength<6>" }, offset: 1 } }, Permutation { column: Column { column_type: Advice, index: 19 }, location: InRegion { region: Region { index: 79, name: "add input for domain ConstantLength<3>" }, offset: 1 } }]
+CHECK,name=B2_index_reorder,condition_met=true,expected=true,pass=true
+CHECK,name=B2_duplicate_index_genesis,condition_met=true,expected=true,pass=true
+CHECK,name=B2_duplicate_tag_genesis,condition_met=true,expected=true,pass=true
+E2,scheme=B1,N=NA,outer_depth=256,inner_aasmt_depth=256,outer_poseidon_nodes=512,key_bits=256,sibling_eq=256,leaf_hash_width=4,index_tag_binding=0,public_inputs=2,minimum_rows=8,advice_columns=22,fixed_columns=7,instance_columns=1,selectors=6,witness_ms=24,mockprover_ms=2110,keygen=NOT_RUN,prove=NOT_RUN,verify=NOT_RUN,proof_bytes=NOT_RUN,peak_ws=NOT_RUN,peak_private=NOT_RUN
+E2,scheme=B2,N=2,outer_depth=1,inner_aasmt_depth=256,outer_poseidon_nodes=3,index_bits=1,sibling_eq=1,leaf_hash_width=6,roster_leaf_width=3,index_tag_binding_gates=3,public_inputs=3,minimum_rows=8,advice_columns=22,fixed_columns=7,instance_columns=1,selectors=6,witness_ms=0,mockprover_ms=34,keygen=NOT_RUN,prove=NOT_RUN,verify=NOT_RUN,proof_bytes=NOT_RUN,peak_ws=NOT_RUN,peak_private=NOT_RUN
+E2,scheme=B2,N=4,outer_depth=2,inner_aasmt_depth=256,outer_poseidon_nodes=6,index_bits=2,sibling_eq=2,leaf_hash_width=6,roster_leaf_width=3,index_tag_binding_gates=3,public_inputs=3,minimum_rows=8,advice_columns=22,fixed_columns=7,instance_columns=1,selectors=6,witness_ms=0,mockprover_ms=37,keygen=NOT_RUN,prove=NOT_RUN,verify=NOT_RUN,proof_bytes=NOT_RUN,peak_ws=NOT_RUN,peak_private=NOT_RUN
+E2,scheme=B2,N=8,outer_depth=3,inner_aasmt_depth=256,outer_poseidon_nodes=9,index_bits=3,sibling_eq=3,leaf_hash_width=6,roster_leaf_width=3,index_tag_binding_gates=3,public_inputs=3,minimum_rows=8,advice_columns=22,fixed_columns=7,instance_columns=1,selectors=6,witness_ms=1,mockprover_ms=41,keygen=NOT_RUN,prove=NOT_RUN,verify=NOT_RUN,proof_bytes=NOT_RUN,peak_ws=NOT_RUN,peak_private=NOT_RUN
+E2,scheme=B2,N=16,outer_depth=4,inner_aasmt_depth=256,outer_poseidon_nodes=12,index_bits=4,sibling_eq=4,leaf_hash_width=6,roster_leaf_width=3,index_tag_binding_gates=3,public_inputs=3,minimum_rows=8,advice_columns=22,fixed_columns=7,instance_columns=1,selectors=6,witness_ms=2,mockprover_ms=47,keygen=NOT_RUN,prove=NOT_RUN,verify=NOT_RUN,proof_bytes=NOT_RUN,peak_ws=NOT_RUN,peak_private=NOT_RUN
+E2,scheme=B2,N=64,outer_depth=6,inner_aasmt_depth=256,outer_poseidon_nodes=18,index_bits=6,sibling_eq=6,leaf_hash_width=6,roster_leaf_width=3,index_tag_binding_gates=3,public_inputs=3,minimum_rows=8,advice_columns=22,fixed_columns=7,instance_columns=1,selectors=6,witness_ms=11,mockprover_ms=55,keygen=NOT_RUN,prove=NOT_RUN,verify=NOT_RUN,proof_bytes=NOT_RUN,peak_ws=NOT_RUN,peak_private=NOT_RUN
+RESULT,all_checks_passed=true,real_proof=false
+EXIT_CODE=0

@@ -1,0 +1,62 @@
+RUN,R6.5-J.4,pid=42836,K=18,N=8,circuit=B1_PRODUCTION,keygen_mode=WITNESSLESS_ONLY,fallback=FORBIDDEN
+SYSTEM_MEM,load_pct=28,total_phys_gb=31.69,avail_phys_gb=22.79,total_commit_gb=53.71,avail_commit_gb=32.45
+STAGE_BEGIN,scheme=SHARED,stage=scenario_oracle,ts_ms=1795967175579
+STAGE_END,scheme=SHARED,stage=scenario_oracle,elapsed_ms=197,peak_ws_mb=9.781,peak_private_mb=2.105,samples=4,avail_commit_gb_end=32.436
+SCENARIO_CHAIN,genesis_sealed=true,n=8,t0_gv=1,t1_gv=2,t0_local=1,t1_local=2
+STAGE_BEGIN,scheme=T0,stage=scenario_witness,ts_ms=1795967175777
+STAGE_END,scheme=T0,stage=scenario_witness,elapsed_ms=894,peak_ws_mb=13.555,peak_private_mb=2.445,samples=18,avail_commit_gb_end=32.465
+STAGE_BEGIN,scheme=T1,stage=scenario_witness,ts_ms=1795967176671
+STAGE_END,scheme=T1,stage=scenario_witness,elapsed_ms=990,peak_ws_mb=13.641,peak_private_mb=2.531,samples=20,avail_commit_gb_end=32.458
+TRANSITION_AUDIT,label=T0,event_id=0x0000000000000000000000000000000000000000000000000000000000000064,issuer=7,action=EXPORT,budget=20,event_epoch=0,local_old=0,local_new=1,record_epoch_new=1,gv_old=0,gv_new=1,non_target_unchanged=true,instances=7
+TRANSITION_AUDIT,label=T1,event_id=0x0000000000000000000000000000000000000000000000000000000000000065,issuer=7,action=EXPORT,budget=20,event_epoch=1,local_old=1,local_new=2,record_epoch_new=2,gv_old=1,gv_new=2,non_target_unchanged=true,instances=7
+INSTANCE_CONTINUITY,t0_instances=7,t1_instances=7,global_root_continuous=true,gv_continuous=true,t0_gv_new=0x0000000000000000000000000000000000000000000000000000000000000001,t1_gv_old=0x0000000000000000000000000000000000000000000000000000000000000001
+WITNESS_DIFF,record_epoch_new=1->2,event_id=0x0000000000000000000000000000000000000000000000000000000000000064->0x0000000000000000000000000000000000000000000000000000000000000065,event_epoch=0->1,local=0->1,gv=0->1,c_event=0x23189d6d8f4707278a639d8ee1786207110aa2499875efe8c3ade4cb75bd44b8->0x2e2e2b153ac022072dcfb2b5b1bc28fcb40efe07c1ad3e572ab21fe87e0263e3,root_old=0x096db706d5355d23deb1c72537686e82190b512e69cebe2eda8430468e771b0b->0x3f6fe848f03560c049ff7ff8d3940cec0032d5e7b0adf4530b4f30cb8637820f,root_new=0x3f6fe848f03560c049ff7ff8d3940cec0032d5e7b0adf4530b4f30cb8637820f->0x1cfc87c84d5cacaa2bb8602b485f3efe8370b9d1f36a699c0678620eecff7bfe
+STAGE_BEGIN,scheme=MOCK,stage=mock_prover_t0,ts_ms=1795967177667
+MOCK_RESULT,label=T0,status=PASS,failures=0
+STAGE_END,scheme=MOCK,stage=mock_prover_t0,elapsed_ms=10068,peak_ws_mb=2091.129,peak_private_mb=2093.535,samples=200,avail_commit_gb_end=32.483
+STAGE_BEGIN,scheme=MOCK,stage=mock_prover_t1,ts_ms=1795967187736
+MOCK_RESULT,label=T1,status=PASS,failures=0
+STAGE_END,scheme=MOCK,stage=mock_prover_t1,elapsed_ms=10032,peak_ws_mb=2091.781,peak_private_mb=2094.555,samples=199,avail_commit_gb_end=32.473
+MOCK_NEG_SETUP,label=EPOCH_NEG,base_version_new=2,legal_record_epoch_new=2,tampered_record_epoch_new=9,instances_unchanged=true
+STAGE_BEGIN,scheme=MOCK,stage=mock_prover_epoch_neg,ts_ms=1795967197768
+MOCK_RESULT,label=EPOCH_NEG,status=FAIL,failures=3,first=Some(ConstraintNotSatisfied { constraint: Constraint { gate: Gate { index: 6, name: "epoch binding" }, index: 1, name: "" }, location: InRegion { region: Region { index: 10, name: "base" }, offset: 0 }, cell_values: [(VirtualCell { name: "", column: Column { column_type: Advice, index: 16 }, rotation: 0 }, "0x2"), (VirtualCell { name: "", column: Column { column_type: Advice, index: 22 }, rotation: 0 }, "0x9")] })
+MOCK_FAILURE,label=EPOCH_NEG,index=0,debug=ConstraintNotSatisfied { constraint: Constraint { gate: Gate { index: 6, name: "epoch binding" }, index: 1, name: "" }, location: InRegion { region: Region { index: 10, name: "base" }, offset: 0 }, cell_values: [(VirtualCell { name: "", column: Column { column_type: Advice, index: 16 }, rotation: 0 }, "0x2"), (VirtualCell { name: "", column: Column { column_type: Advice, index: 22 }, rotation: 0 }, "0x9")] }
+MOCK_FAILURE,label=EPOCH_NEG,index=1,debug=Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }
+MOCK_FAILURE,label=EPOCH_NEG,index=2,debug=Permutation { column: Column { column_type: Advice, index: 84 }, location: InRegion { region: Region { index: 11836, name: "permute state" }, offset: 36 } }
+STAGE_END,scheme=MOCK,stage=mock_prover_epoch_neg,elapsed_ms=10072,peak_ws_mb=2091.996,peak_private_mb=2098.719,samples=200,avail_commit_gb_end=32.488
+MOCK_NEG_GATE,label=EPOCH_NEG,passed=false,failures=3,first_evidence=Some(ConstraintNotSatisfied { constraint: Constraint { gate: Gate { index: 6, name: "epoch binding" }, index: 1, name: "" }, location: InRegion { region: Region { index: 10, name: "base" }, offset: 0 }, cell_values: [(VirtualCell { name: "", column: Column { column_type: Advice, index: 16 }, rotation: 0 }, "0x2"), (VirtualCell { name: "", column: Column { column_type: Advice, index: 22 }, rotation: 0 }, "0x9")] })
+PARAMS_PREFLIGHT,path=results/R6.5-I/params-k18.bin,source=EXTERNAL_PYTHON_SHA256,actual=50645fa7a51508a3fe9e34b5b34ee31bfe6a19891364b682d801b3ca265afe33,expected=50645fa7a51508a3fe9e34b5b34ee31bfe6a19891364b682d801b3ca265afe33,j1_record=50645fa7a51508a3fe9e34b5b34ee31bfe6a19891364b682d801b3ca265afe33,all_consistent=true,computed_in_process=false
+STAGE_BEGIN,scheme=SHARED,stage=params_load,ts_ms=1795967207849
+STAGE_END,scheme=SHARED,stage=params_load,elapsed_ms=2294,peak_ws_mb=48.508,peak_private_mb=37.809,samples=46,avail_commit_gb_end=32.459
+PARAMS,cache=hit,regenerated=false,sha256_computed_externally=true
+RESOURCE_GATE,label=pre_keygen,private_mb=37.809,avail_commit_gb=32.459,limit_private_mb=8000.0,limit_avail_commit_gb=12.00,pass=true
+WITNESSLESS_KEYGEN_CIRCUIT,derived_from=filled_t0_clone,witness_is_none=true,original_witness_not_retained=true
+LAYOUT_MODE,mode=witnessless,placeholder=for_unknown_layout,early_return=false,advice_values=unknown,fixed_tables_and_domain_separators=known
+KEYGEN_PLAN,vk_calls=1,pk_calls=1,keygen_mode=WITNESSLESS
+STAGE_BEGIN,scheme=KEYGEN,stage=keygen_vk,ts_ms=1795967210144
+STAGE_END,scheme=KEYGEN,stage=keygen_vk,elapsed_ms=140671,peak_ws_mb=1919.605,peak_private_mb=1915.027,samples=2793,avail_commit_gb_end=32.989
+KEYGEN_RESULT,mode=WITNESSLESS,keygen_vk=1,elapsed_ms=140671,peak_private_mb=1915.027
+STAGE_BEGIN,scheme=KEYGEN,stage=keygen_pk,ts_ms=1795967350816
+STAGE_END,scheme=KEYGEN,stage=keygen_pk,elapsed_ms=81938,peak_ws_mb=10770.207,peak_private_mb=10796.633,samples=1627,avail_commit_gb_end=23.980
+KEYGEN_RESULT,mode=WITNESSLESS,keygen_pk=1,elapsed_ms=81938,peak_private_mb=10796.633
+KEYGEN_CALL_COUNTS,vk=1,pk=1,fallback_calls=0
+KEYGEN_DONE,keygen_mode=WITNESSLESS,vk=1,pk=1,same_circuit=true
+RESOURCE_GATE,label=after_keygen_pk_before_t0,private_mb=9289.289,avail_commit_gb=23.980,limit_private_mb=12000.0,limit_avail_commit_gb=12.00,pass=true
+SHARED_PK_USAGE,label=T0,pk_object=SINGLE,pk_ref=&pk,vk_source=pk.get_vk(),transcript=FRESH_BLAKE2B,rng_seed=20261129941
+STAGE_BEGIN,scheme=T0,stage=create_proof,ts_ms=1795967432755
+STAGE_END,scheme=T0,stage=create_proof,elapsed_ms=310316,peak_ws_mb=21981.141,peak_private_mb=34522.574,samples=6145,avail_commit_gb_end=25.854
+ARTIFACT,path=results/R6.5-J.4/t0-witnessless-keygen-proof.bin,bytes=16512
+PROOF,label=T0,create=true,bytes=16512,seed=20261129941,path=results/R6.5-J.4/t0-witnessless-keygen-proof.bin,create_calls=1,pk_object=SINGLE
+STAGE_BEGIN,scheme=T0,stage=verify_proof,ts_ms=1795967743143
+STAGE_END,scheme=T0,stage=verify_proof,elapsed_ms=1552,peak_ws_mb=1743.074,peak_private_mb=9338.977,samples=30,avail_commit_gb_end=25.877
+PROOF,label=T0,verify=true,vk_source=pk.get_vk(),verify_calls=1
+RESOURCE_GATE,label=after_t0_before_t1,private_mb=9289.551,avail_commit_gb=25.906,limit_private_mb=12000.0,limit_avail_commit_gb=12.00,pass=true
+SHARED_PK_USAGE,label=T1,pk_object=SINGLE,pk_ref=&pk,vk_source=pk.get_vk(),transcript=FRESH_BLAKE2B,rng_seed=20261129942
+STAGE_BEGIN,scheme=T1,stage=create_proof,ts_ms=1795967749700
+STAGE_END,scheme=T1,stage=create_proof,elapsed_ms=327588,peak_ws_mb=23691.832,peak_private_mb=34426.180,samples=6500,avail_commit_gb_end=25.152
+ARTIFACT,path=results/R6.5-J.4/t1-witnessless-keygen-proof.bin,bytes=16512
+PROOF,label=T1,create=true,bytes=16512,seed=20261129942,path=results/R6.5-J.4/t1-witnessless-keygen-proof.bin,create_calls=2,pk_object=SINGLE
+STAGE_BEGIN,scheme=T1,stage=verify_proof,ts_ms=1795968077311
+STAGE_END,scheme=T1,stage=verify_proof,elapsed_ms=1607,peak_ws_mb=7010.816,peak_private_mb=9338.879,samples=32,avail_commit_gb_end=25.164
+PROOF,label=T1,verify=true,vk_source=pk.get_vk(),verify_calls=2
+RESULT,decision=GO-J.4,t0_create_verify=true,t1_create_verify=true,keygen_mode=WITNESSLESS,vk_calls=1,pk_calls=1,create_calls=2,verify_calls=2,one_pk_object=true,vk_source=pk.get_vk(),fallback=NOT_USED

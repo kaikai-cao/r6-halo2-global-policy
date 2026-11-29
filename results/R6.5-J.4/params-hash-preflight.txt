@@ -1,0 +1,13 @@
+R6.5-J.4 Params hash preflight
+METHOD=external Python hashlib.sha256 over raw file bytes, chunked 1 MiB reads
+NOTE=this is an external file-body hash; it is NOT a comparison of digest text only
+VERIFIED_UTC=2026-11-29T15:42:32.762189+00:00
+ACTUAL_PATH=D:/Research/r6-halo2-global-policy/results/R6.5-I/params-k18.bin
+REPO_RELATIVE_PATH=results/R6.5-I/params-k18.bin
+ACTUAL_SHA256=50645fa7a51508a3fe9e34b5b34ee31bfe6a19891364b682d801b3ca265afe33
+EXPECTED_SHA256=50645fa7a51508a3fe9e34b5b34ee31bfe6a19891364b682d801b3ca265afe33
+J1_RECORD_PATH=D:/Research/r6-halo2-global-policy/results/R6.5-J.1/params-sha256.txt
+J1_RECORD_SHA256=50645fa7a51508a3fe9e34b5b34ee31bfe6a19891364b682d801b3ca265afe33
+ACTUAL_EQUALS_EXPECTED=True
+ACTUAL_EQUALS_J1_RECORD=True
+ALL_CONSISTENT=True

@@ -1,0 +1,144 @@
+# command: PYTHONPATH="src;tests" cargo test --release --lib aasmt_circuit::tests -- --nocapture
+warning: unused import: `PrimeField`
+  --> src\aasmt.rs:17:17
+   |
+17 | use ff::{Field, PrimeField};
+   |                 ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Fixed`
+  --> src\agg_circuit.rs:17:84
+   |
+17 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: unused import: `Fixed`
+  --> src\transition_circuit.rs:29:84
+   |
+29 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: variable does not need to be mutable
+    --> src\aasmt_circuit.rs:1050:17
+     |
+1050 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src\aasmt_circuit.rs:1064:17
+     |
+1064 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+
+warning: unused variable: `g`
+    --> src\aasmt_circuit.rs:1064:17
+     |
+1064 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `g`
+    --> src\aasmt_circuit.rs:1050:17
+     |
+1050 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `old_hash`
+    --> src\aasmt_circuit.rs:1375:13
+     |
+1375 |             old_hash,
+     |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_old_hash`
+
+warning: fields `wn` and `input` are never read
+   --> src\aasmt_circuit.rs:250:5
+    |
+218 | pub struct AasmtConfig {
+    |            ----------- fields in this struct
+...
+250 |     wn: [Column<Advice>; 3],
+    |     ^^
+251 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `AasmtConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `root_cell`, `input`, and `const_col` are never read
+   --> src\full_circuit.rs:287:5
+    |
+254 | pub struct FullConfig {
+    |            ---------- fields in this struct
+...
+287 |     root_cell: Column<Advice>,
+    |     ^^^^^^^^^
+288 |     input: Column<Advice>,
+    |     ^^^^^
+289 |     const_col: Column<Fixed>,
+    |     ^^^^^^^^^
+    |
+    = note: `FullConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: field `input` is never read
+   --> src\full_key_circuit.rs:230:5
+    |
+198 | pub struct FullKeyConfig {
+    |            ------------- field in this struct
+...
+230 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `FullKeyConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: function `node_hash` is never used
+  --> src\path_circuit.rs:33:4
+   |
+33 | fn node_hash(left: F, right: F) -> F {
+   |    ^^^^^^^^^
+
+warning: field `input` is never read
+   --> src\transition_circuit.rs:258:5
+    |
+235 | pub struct StepConfig {
+    |            ---------- field in this struct
+...
+258 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `StepConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: `r6f-halo2-state-transition` (lib test) generated 13 warnings (run `cargo fix --lib -p r6f-halo2-state-transition --tests` to apply 8 suggestions)
+    Finished `release` profile [optimized] target(s) in 0.20s
+     Running unittests src\lib.rs (D:\Research\r6-halo2-global-policy\target\release\deps\r6f_halo2_state_transition-3506508905ce3edd.exe)
+
+running 18 tests
+test aasmt_circuit::tests::j3_unknown_layout_placeholder_has_full_shape ... ok
+test aasmt_circuit::tests::j3_without_witnesses_clears_witness ... ok
+B1.1: A(tag7)/B(tag8) divergence_level=3, changed_levels=[3], changed_count=1
+test aasmt_circuit::tests::b1_1_concrete_agent_b_subtree_attack_is_rejected ... ok
+test aasmt_circuit::tests::d_n1_inner_sibling_q_tampered_is_rejected ... ok
+test aasmt_circuit::tests::b2_honest_revoke_passes ... ok
+test aasmt_circuit::tests::d_n4_forged_cq_opening_is_rejected ... ok
+test aasmt_circuit::tests::d_n3_two_u64_children_overflowing_add_is_rejected ... ok
+test aasmt_circuit::tests::d_n7_status_new_inconsistent_with_kind_is_rejected ... ok
+test aasmt_circuit::tests::d_t2_revoke_path_summary_binds_arithmetic_and_cq ... ok
+test aasmt_circuit::tests::d_n5_path_and_arithmetic_witness_divergence_is_rejected ... ok
+test aasmt_circuit::tests::d_t1_register_path_summary_binds_arithmetic_and_cq ... ok
+test aasmt_circuit::tests::j3_filled_witness_shape_and_values_unchanged ... ok
+test aasmt_circuit::tests::b3_single_outer_sibling_tamper_is_rejected ... ok
+test aasmt_circuit::tests::b4_multi_level_outer_sibling_tamper_is_rejected ... ok
+test aasmt_circuit::tests::d_n2_parent_summary_above_u64_max_is_rejected ... ok
+test aasmt_circuit::tests::b1_honest_register_passes ... ok
+test aasmt_circuit::tests::d_t3_fresh_new_blinding_is_not_an_attack ... ok
+test aasmt_circuit::tests::d_n6_b_101_and_modular_wrap_are_rejected ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 194 filtered out; finished in 54.98s
+
+EXIT_CODE=0

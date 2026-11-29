@@ -1,0 +1,15 @@
+R6.5-J.4 result manifest
+METHOD=Python hashlib.sha256 over raw file bytes, chunked 1 MiB reads
+GENERATED_UTC=2026-11-29T16:02:15.809176+00:00
+src/bin/r6_5_j4/main.rs=e9a3d4d94e9a9d655dc43cc0ca397d0b106ecc0ff99b0128eab638177cf12780
+reports/R6.5-J.4-witnessless-keygen-real-proof.md=3aa4f0fcd2eb347f95308e649e48ea5866673cdb19baae1899623b680ce3291a
+results/R6.5-J.4/main.txt=6e6d27eb058dd5daf57d05722c5858433066e065c4616a9927fb465eef357637
+results/R6.5-J.4/resource-samples.csv=819b3bc52aba7bb3296a2df1285b4729fe8ca50aaa683319bfe7710b14a96b24
+results/R6.5-J.4/resource-summary.csv=df14ab87a19aeaf91c28fc50c726169ba3bf968b7a07f6d3c3a58fcf17b6d5a4
+results/R6.5-J.4/t0-witnessless-keygen-proof.bin=13699c08f39793e90147e4a7a9e19f78c376c84c897a02f604757a358204d9cd
+results/R6.5-J.4/t1-witnessless-keygen-proof.bin=2030efa6b8ba94c3ab2ddc48cc3a36e79605b8739563c87363df98fa5f7a48bd
+results/R6.5-J.4/params-hash-preflight.txt=14ef46cd780c625be608a6f3e075eada72166dcbc3fd5d64e08a3b2abebc572b
+results/R6.5-J.4/unit-tests.txt=a48f9b0d47f64fd312391f8042c7d2f78f2dd3947f1d695d83a55847830f55dc
+results/R6.5-J.4/build.txt=2d69d420cad88b5b1b058d5926f910f358e961af8c7cd9383392d601dd1777ac
+results/R6.5-J.4/fmt-check.txt=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+results/R6.5-J.4/exit-code.txt=9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa

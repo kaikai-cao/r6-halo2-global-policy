@@ -1,0 +1,17 @@
+scheme,stage,elapsed_ms,peak_ws_mb,peak_private_mb,samples,avail_commit_gb_end,gate_private_limit_mb,gate_avail_commit_gb,gate_pass
+SHARED,scenario_oracle,197,9.781,2.105,4,32.436,,,,
+T0,scenario_witness,894,13.555,2.445,18,32.465,,,,
+T1,scenario_witness,990,13.641,2.531,20,32.458,,,,
+MOCK,mock_prover_t0,10068,2091.129,2093.535,200,32.483,,,,
+MOCK,mock_prover_t1,10032,2091.781,2094.555,199,32.473,,,,
+MOCK,mock_prover_epoch_neg,10072,2091.996,2098.719,200,32.488,,,,
+SHARED,params_load,2294,48.508,37.809,46,32.459,,,,
+GATE,pre_keygen,0,48.508,37.809,1,32.459,8000.0,12.00,true
+KEYGEN,keygen_vk,140671,1919.605,1915.027,2793,32.989,,,,
+KEYGEN,keygen_pk,81938,10770.207,10796.633,1627,23.980,,,,
+GATE,after_keygen_pk_before_t0,0,9281.652,9289.289,1,23.980,12000.0,12.00,true
+T0,create_proof,310316,21981.141,34522.574,6145,25.854,,,,
+T0,verify_proof,1552,1743.074,9338.977,30,25.877,,,,
+GATE,after_t0_before_t1,0,1694.441,9289.551,1,25.906,12000.0,12.00,true
+T1,create_proof,327588,23691.832,34426.180,6500,25.152,,,,
+T1,verify_proof,1607,7010.816,9338.879,32,25.164,,,,

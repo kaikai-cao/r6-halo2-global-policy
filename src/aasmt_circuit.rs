@@ -3167,6 +3167,16 @@ mod r65b1_1_tests {
     }
 
     #[test]
+    fn r65b1_1_t08_sealed_legacy_apply_event_revoke_missing_record_returns_seal_error() {
+        let mut o = sealed_oracle_with_one_record();
+        let e = ev(EventKind::Revoke, 2, 10, 7, ACTION_EXPORT, 10, 1);
+        let before = o.clone();
+        let err = apply_event(&mut o, &e).unwrap_err();
+        assert_eq!(err.reason, "LEGACY_UPDATE_DISABLED_AFTER_SEAL");
+        assert_full_state_unchanged(&before, &o);
+    }
+
+    #[test]
     fn r65b1_1_t06_preseal_legacy_register_still_works() {
         let mut o = Oracle::new();
         let e = ev(EventKind::Register, 1, 10, 7, ACTION_EXPORT, 10, 0);

@@ -112,6 +112,9 @@ pub fn aasmt_agent_leaf_v2(agent: &crate::model::AgentState) -> F {
 /// `LEGACY_UPDATE_DISABLED_AFTER_SEAL`; use `apply_event_v2()` for sealed
 /// transitions.
 pub fn apply_event(oracle: &mut Oracle, event: &RegistryEvent) -> Result<(), ModelError> {
+    if oracle.genesis_sealed() {
+        return Err(ModelError::new("LEGACY_UPDATE_DISABLED_AFTER_SEAL"));
+    }
     match event.kind {
         EventKind::Register => {
             oracle.register(event, event.digest())?;

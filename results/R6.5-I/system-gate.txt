@@ -1,0 +1,29 @@
+UTC_TIME=2026-11-29T12:06:39.6581873Z
+TOTAL_PHYS_GB=31.69
+FREE_PHYS_GB=19.95
+COMMITTED_GB=22.04
+COMMIT_LIMIT_GB=46.53
+COMMIT_HEADROOM_GB=24.48
+CPU=Intel(R) Core(TM) i7-14700
+CORES=20 LOGICAL=28
+POWER_PLAN=电源方案 GUID: 381b4222-f694-41f0-9685-ff5bb260df2e (平衡)
+AFFINITY_MASK=268435455
+RUSTC=rustc 1.98.1 (48a229cea 2026-09-01)
+CARGO=cargo 1.98.1 (797e8a9bc 2026-08-05)
+BACKGROUND_PROCS=NONE
+DISK_FREE_GB=128.01
+halo2_proofs=0.4.0 (exact)
+halo2_gadgets=0.6.0 (exact)
+pasta_curves=0.6.0 (exact)
+multicore_feature=DISABLED
+K=18
+EXECUTION_ORDER=shared Params -> B2 filled-witness keygen/proof/verify -> release gate -> B1 filled-witness keygen/proof/verify
+SAMPLE_INTERVAL_MS=50
+WATCHDOG_PRIVATE_ABORT_MB=40000
+WATCHDOG_AVAIL_COMMIT_ABORT_GB=2
+WATCHDOG_AVAIL_COMMIT_ABORT_GB_ATTEMPT1=2
+WATCHDOG_AVAIL_COMMIT_ABORT_GB_ATTEMPT2=0.25 (sustained >=3s)
+ATTEMPT1_OUTCOME=RESOURCE_ABORT during B2 create_proof at private_mb=23221.4, avail_commit_gb=1.9458; cause: over-conservative instantaneous 2GB threshold before Windows pagefile growth; H K18 B2 previously peaked 36589.859MB private on same machine. Attempt 1 evidence preserved as main-attempt1.txt / resource-samples-attempt1.csv / resource-summary-attempt1.csv / exit-code-attempt1.txt.
+ATTEMPT2_PARAMS=reused identical serialized Params from attempt 1 (SHA256 50645fa7a51508a3fe9e34b5b34ee31bfe6a19891364b682d801b3ca265afe33), no re-generation.
+POST_B2_PRIVATE_LIMIT_MB=8192
+POST_B2_AVAIL_COMMIT_LIMIT_GB=12

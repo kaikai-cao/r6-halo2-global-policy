@@ -1,0 +1,17 @@
+scheme,stage,elapsed_ms,peak_ws_mb,peak_private_mb,samples
+SHARED,scenario_oracle,200,9.453,2.070,4
+B2,scenario_witness,1272,9.871,2.414,26
+B1,scenario_witness,920,9.980,2.512,18
+SHARED,scenario_audit,0,9.992,2.512,0
+B2,census,220,11.414,3.246,4
+B1,census,143,11.777,3.254,3
+SHARED,params_k18,2331,43.574,34.812,47
+B2,keygen_vk,275649,2040.312,2035.703,5399
+B2,keygen_pk,208496,11514.492,11528.109,4081
+B2,create_proof,682552,21271.535,36669.074,13402
+B2,verify_proof,2535,1052.738,9978.328,50
+SHARED,post_b2_resource_gate,0,35.773,36.551,0
+B1,keygen_vk,244821,1908.277,1912.023,4814
+B1,keygen_pk,184128,10758.402,10779.508,3605
+B1,create_proof,644591,21008.992,34478.871,12650
+B1,verify_proof,3169,988.285,9336.180,63

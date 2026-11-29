@@ -1,0 +1,5 @@
+3368dfefdb17cd141943d3e6421fba16f3b39dff15f8f963621dc3dd1e3062fa *results/R6.5-I/b1-register-proof.bin
+b797ec82b8b88c92d07700c812b4d2cad07871f7577c0710085d7d435b7dc79c *results/R6.5-I/b2-register-proof.bin
+48f1d74c35ffce8cf1227cadf8800d418502ff4cfb404c8d41144b940c309035 *results/R6.5-I/main.txt
+ec5ea9d0eb7d8171afa49a09bf148fbbfd267b4d9fa96f6e5a7f8e3b429718fd *results/R6.5-I/resource-samples.csv
+5c260929a83cd59fd39d314cef650c7b2fd3a627e3cd036a63562fb3c2c10768 *results/R6.5-I/resource-summary.csv

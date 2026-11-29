@@ -1,0 +1,10 @@
+scheme,stage,elapsed_ms,peak_ws_mb,peak_private_mb,samples
+SHARED,scenario_oracle,407,9.918,2.121,9
+B2,scenario_witness,2636,14.637,2.453,51
+B1,scenario_witness,1954,14.730,2.551,39
+SHARED,scenario_audit,0,14.730,2.551,0
+B2,census,388,15.344,3.301,8
+B1,census,300,15.293,3.301,6
+SHARED,params_k18,564657,72.137,60.277,11054
+B2,keygen_vk,294646,2043.316,2035.512,5768
+B2,keygen_pk,216135,11517.301,11528.145,4224

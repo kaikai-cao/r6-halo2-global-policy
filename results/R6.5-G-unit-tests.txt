@@ -1,0 +1,349 @@
+warning: unused import: `PrimeField`
+  --> src\aasmt.rs:17:17
+   |
+17 | use ff::{Field, PrimeField};
+   |                 ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `Fixed` and `dev::MockProver`
+  --> src\agg_circuit.rs:15:5
+   |
+15 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+16 |     plonk::{
+17 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: unused import: `ACTION_DELETE`
+  --> src\agg_circuit.rs:24:20
+   |
+24 | use crate::model::{ACTION_DELETE, ACTION_EXPORT, BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED};
+   |                    ^^^^^^^^^^^^^
+
+warning: unused import: `reg_event`
+  --> src\f12.rs:24:5
+   |
+24 |     reg_event, AgentState, Aggregate, EventKind, ModelError, Oracle, RegistryEvent, ACTION_EXPORT,
+   |     ^^^^^^^^^
+
+warning: unused import: `dev::MockProver`
+  --> src\full_circuit.rs:28:5
+   |
+28 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+
+warning: unused import: `field_to_hex`
+  --> src\full_circuit.rs:37:60
+   |
+37 | use crate::field::{d_aggregate, d_event, d_node, d_record, field_to_hex, poseidon};
+   |                                                            ^^^^^^^^^^^^
+
+warning: unused import: `dev::MockProver`
+  --> src\path_circuit.rs:19:5
+   |
+19 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+
+warning: unused import: `crate::smt::SparseMerkleTree`
+  --> src\path_circuit.rs:29:5
+   |
+29 | use crate::smt::SparseMerkleTree;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `Fixed` and `dev::MockProver`
+  --> src\transition_circuit.rs:27:5
+   |
+27 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+28 |     plonk::{
+29 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: unused import: `ACTION_EXPORT`
+  --> src\transition_circuit.rs:38:44
+   |
+38 |     Aggregate, GrantRecord, RegistryEvent, ACTION_EXPORT, BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED,
+   |                                            ^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+   --> src\aasmt_circuit.rs:988:17
+    |
+988 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+    |                 ----^
+    |                 |
+    |                 help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src\aasmt_circuit.rs:1002:17
+     |
+1002 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+
+warning: unused variable: `g`
+    --> src\aasmt_circuit.rs:1002:17
+     |
+1002 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `g`
+   --> src\aasmt_circuit.rs:988:17
+    |
+988 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+    |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `old_hash`
+    --> src\aasmt_circuit.rs:1281:13
+     |
+1281 |             old_hash,
+     |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_old_hash`
+
+warning: fields `wn` and `input` are never read
+   --> src\aasmt_circuit.rs:215:5
+    |
+183 | pub struct AasmtConfig {
+    |            ----------- fields in this struct
+...
+215 |     wn: [Column<Advice>; 3],
+    |     ^^
+216 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `AasmtConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `witness_register` is never used
+   --> src\agg_circuit.rs:321:4
+    |
+321 | fn witness_register(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `instance_of` is never used
+   --> src\agg_circuit.rs:350:4
+    |
+350 | fn instance_of(w: &AggWitness) -> Vec<Vec<F>> {
+    |    ^^^^^^^^^^^
+
+warning: fields `root_cell`, `input`, and `const_col` are never read
+   --> src\full_circuit.rs:287:5
+    |
+254 | pub struct FullConfig {
+    |            ---------- fields in this struct
+...
+287 |     root_cell: Column<Advice>,
+    |     ^^^^^^^^^
+288 |     input: Column<Advice>,
+    |     ^^^^^
+289 |     const_col: Column<Fixed>,
+    |     ^^^^^^^^^
+    |
+    = note: `FullConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: constant `PALLAS_P_LE` is never used
+  --> src\full_key_circuit.rs:49:7
+   |
+49 | const PALLAS_P_LE: [u8; 32] = [
+   |       ^^^^^^^^^^^
+
+warning: field `input` is never read
+   --> src\full_key_circuit.rs:230:5
+    |
+198 | pub struct FullKeyConfig {
+    |            ------------- field in this struct
+...
+230 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `FullKeyConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: function `node_hash` is never used
+  --> src\path_circuit.rs:33:4
+   |
+33 | fn node_hash(left: F, right: F) -> F {
+   |    ^^^^^^^^^
+
+warning: field `input` is never read
+   --> src\transition_circuit.rs:258:5
+    |
+235 | pub struct StepConfig {
+    |            ---------- field in this struct
+...
+258 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `StepConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: `r6f-halo2-state-transition` (lib) generated 23 warnings (run `cargo fix --lib -p r6f-halo2-state-transition` to apply 15 suggestions)
+   Compiling r6f-halo2-state-transition v0.1.0 (D:\Research\r6-halo2-global-policy)
+warning: unused import: `agent_leaf_v2_tag`
+  --> src\bin\r6_5_g\full_step.rs:38:20
+   |
+38 |     agent_leaf_v2, agent_leaf_v2_tag, SparseMerkleTree, FULL_KEY_BITS,
+   |                    ^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `FULL_KEY_BITS` and `agent_leaf_v2`
+  --> src\bin\r6_5_g\host.rs:22:39
+   |
+22 | use r6f_halo2_state_transition::smt::{agent_leaf_v2, FULL_KEY_BITS};
+   |                                       ^^^^^^^^^^^^^  ^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+    --> src\bin\r6_5_g\full_step.rs:1268:17
+     |
+1268 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src\bin\r6_5_g\full_step.rs:1282:17
+     |
+1282 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+
+warning: unused variable: `g`
+    --> src\bin\r6_5_g\full_step.rs:1282:17
+     |
+1282 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `g`
+    --> src\bin\r6_5_g\full_step.rs:1268:17
+     |
+1268 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `tag_bits`
+    --> src\bin\r6_5_g\full_step.rs:1471:13
+     |
+1471 |         let tag_bits = config.key_bits(&mut layouter, &tag_src, &tag_bits_vec)?;
+     |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_tag_bits`
+
+warning: unused variable: `old_hash`
+    --> src\bin\r6_5_g\full_step.rs:1584:13
+     |
+1584 |             old_hash,
+     |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_old_hash`
+
+warning: unused variable: `inner_new`
+   --> src\bin\r6_5_g\host.rs:101:9
+    |
+101 |     let inner_new = after_tree.path(index).expect("after path");
+    |         ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_inner_new`
+
+warning: variable does not need to be mutable
+   --> src\bin\r6_5_g\host.rs:193:13
+    |
+193 |         let mut oracle = sealed_genesis(n);
+    |             ----^^^^^^
+    |             |
+    |             help: remove this `mut`
+
+warning: fields `wn` and `input` are never read
+   --> src\bin\r6_5_g\full_step.rs:253:5
+    |
+221 | pub struct GStepConfig {
+    |            ----------- fields in this struct
+...
+253 |     wn: [Column<Advice>; 3],
+    |     ^^
+254 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `GStepConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `walk_outer` is never used
+   --> src\bin\r6_5_g\full_step.rs:697:8
+    |
+323 | impl GStepConfig {
+    | ---------------- method in this implementation
+...
+697 |     fn walk_outer<L: Layouter<F>>(
+    |        ^^^^^^^^^^
+
+warning: function `node_hash` is never used
+  --> src\bin\r6_5_g\host.rs:57:4
+   |
+57 | fn node_hash(left: F, right: F) -> F {
+   |    ^^^^^^^^^
+
+warning: methods `depth` and `fold_path` are never used
+   --> src\bin\r6_5_g\roster.rs:58:12
+    |
+ 50 | impl IndexedTree {
+    | ---------------- methods in this implementation
+...
+ 58 |     pub fn depth(&self) -> usize {
+    |            ^^^^^
+...
+110 |     pub fn fold_path(&self, leaf: F, path: &[(F, bool)]) -> F {
+    |            ^^^^^^^^^
+
+warning: `r6f-halo2-state-transition` (bin "r6_5_g" test) generated 14 warnings (run `cargo fix --bin "r6_5_g" -p r6f-halo2-state-transition --tests` to apply 10 suggestions)
+    Finished `release` profile [optimized] target(s) in 7.76s
+     Running unittests src\bin\r6_5_g\main.rs (target\release\deps\r6_5_g-49c23f4713df1825.exe)
+
+running 29 tests
+test roster::tests::full_roster_rejects_duplicate_tag_and_count_mismatch ... ok
+test roster::tests::anchor_rejects_size_version_and_length_changes ... ok
+test roster::tests::anchor_stays_fixed_across_steps ... ok
+test roster::tests::anchor_accepts_trusted_root_rejects_substituted_root ... ok
+test tests::g11_duplicate_index_rejected_by_genesis ... ok
+test tests::g12_duplicate_tag_rejected_by_genesis ... ok
+test tests::g19_roster_root_cross_step_change_rejected ... ok
+test roster::tests::full_roster_has_n_entries_indices_0_to_n_minus_1 ... ok
+test tests::g20_metadata_is_reported ... ok
+test tests::g13_roster_missing_index_rejected ... ok
+test host::tests::genesis_is_sealed_with_full_roster ... ok
+test host::tests::register_then_revoke_advances_versions ... ok
+test tests::g21_without_witnesses_preserves_circuit_shape ... ok
+test tests::g09_roster_root_substitution_rejected ... ok
+G_VERIFY_FAIL,count=4,detail=[Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }, Permutation { column: Column { column_type: Advice, index: 51 }, location: InRegion { region: Region { index: 8272, name: "b2_outer_old_sel_0" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 51 }, location: InRegion { region: Region { index: 8293, name: "b2_outer_new_sel_0" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 90 }, location: InRegion { region: Region { index: 8313, name: "permute state" }, offset: 36 } }]
+G_VERIFY_FAIL,count=2,detail=[Permutation { column: Column { column_type: Advice, index: 13 }, location: InRegion { region: Region { index: 10, name: "base" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 86 }, location: InRegion { region: Region { index: 8243, name: "b2_event_tag" }, offset: 0 } }]
+test tests::g06_index_tag_mismatch_rejected ... ok
+G_VERIFY_FAIL,count=6,detail=[Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 0 } }, Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }, Permutation { column: Column { column_type: Advice, index: 13 }, location: InRegion { region: Region { index: 10, name: "base" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 90 }, location: InRegion { region: Region { index: 8259, name: "add input for domain ConstantLength<6>" }, offset: 1 } }, Permutation { column: Column { column_type: Advice, index: 90 }, location: InRegion { region: Region { index: 8292, name: "permute state" }, offset: 36 } }, Permutation { column: Column { column_type: Advice, index: 90 }, location: InRegion { region: Region { index: 8313, name: "permute state" }, offset: 36 } }]
+G_VERIFY_FAIL,count=8,detail=[Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }, Permutation { column: Column { column_type: Advice, index: 50 }, location: InRegion { region: Region { index: 8272, name: "b2_outer_old_sel_0" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 50 }, location: InRegion { region: Region { index: 8279, name: "b2_outer_old_sel_1" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 50 }, location: InRegion { region: Region { index: 8286, name: "b2_outer_old_sel_2" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 50 }, location: InRegion { region: Region { index: 8293, name: "b2_outer_new_sel_0" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 50 }, location: InRegion { region: Region { index: 8300, name: "b2_outer_new_sel_1" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 50 }, location: InRegion { region: Region { index: 8307, name: "b2_outer_new_sel_2" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 90 }, location: InRegion { region: Region { index: 8313, name: "permute state" }, offset: 36 } }]
+G_VERIFY_FAIL,count=4,detail=[Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }, Permutation { column: Column { column_type: Advice, index: 50 }, location: InRegion { region: Region { index: 8286, name: "b2_outer_old_sel_2" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 50 }, location: InRegion { region: Region { index: 8307, name: "b2_outer_new_sel_2" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 90 }, location: InRegion { region: Region { index: 8313, name: "permute state" }, offset: 36 } }]
+test tests::g07_event_tag_mismatch_rejected ... ok
+test tests::g08_leaf_tag_mismatch_rejected ... ok
+test tests::g04_b_real_state_change_rejected ... ok
+test tests::g01_honest_register_accepted ... ok
+G_VERIFY_FAIL,count=2,detail=[Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 0 } }, Permutation { column: Column { column_type: Advice, index: 90 }, location: InRegion { region: Region { index: 8292, name: "permute state" }, offset: 36 } }]
+G_VERIFY_FAIL,count=2,detail=[Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }, Permutation { column: Column { column_type: Advice, index: 90 }, location: InRegion { region: Region { index: 8314, name: "permute state" }, offset: 36 } }]
+G_VERIFY_FAIL,count=2,detail=[Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 4 } }, Permutation { column: Column { column_type: Advice, index: 18 }, location: InRegion { region: Region { index: 10, name: "base" }, offset: 0 } }]
+test tests::g18_checkpoint_root_mismatch_rejected ... ok
+test tests::g14_local_version_reset_rejected ... ok
+G_VERIFY_FAIL,count=2,detail=[Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 7 } }, Permutation { column: Column { column_type: Advice, index: 90 }, location: InRegion { region: Region { index: 8341, name: "permute state" }, offset: 36 } }]
+test tests::g15_global_version_not_increment_rejected ... ok
+G_VERIFY_FAIL,count=2,detail=[Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 4 } }, Permutation { column: Column { column_type: Advice, index: 18 }, location: InRegion { region: Region { index: 10, name: "base" }, offset: 0 } }]
+G_VERIFY_FAIL,count=2,detail=[Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 4 } }, Permutation { column: Column { column_type: Advice, index: 18 }, location: InRegion { region: Region { index: 10, name: "base" }, offset: 0 } }]
+test tests::g02_honest_revoke_accepted ... ok
+test tests::g10_roster_membership_missing_rejected ... ok
+test tests::g16_global_version_jump_rejected ... ok
+test tests::g17_u64_overflow_rejected ... ok
+G_VERIFY_FAIL,count=4,detail=[Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }, Permutation { column: Column { column_type: Advice, index: 50 }, location: InRegion { region: Region { index: 8279, name: "b2_outer_old_sel_1" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 50 }, location: InRegion { region: Region { index: 8300, name: "b2_outer_new_sel_1" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 90 }, location: InRegion { region: Region { index: 8313, name: "permute state" }, offset: 36 } }]
+test tests::g03_abab_chain_accepted has been running for over 60 seconds
+test tests::g05_divergence_levels_rejected has been running for over 60 seconds
+test tests::g22_different_tag_and_index_same_shape has been running for over 60 seconds
+G_VERIFY_FAIL,count=4,detail=[Permutation { column: Column { column_type: Instance, index: 0 }, location: OutsideRegion { row: 1 } }, Permutation { column: Column { column_type: Advice, index: 50 }, location: InRegion { region: Region { index: 8272, name: "b2_outer_old_sel_0" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 50 }, location: InRegion { region: Region { index: 8293, name: "b2_outer_new_sel_0" }, offset: 0 } }, Permutation { column: Column { column_type: Advice, index: 90 }, location: InRegion { region: Region { index: 8313, name: "permute state" }, offset: 36 } }]
+test tests::g05_divergence_levels_rejected ... ok
+test tests::g22_different_tag_and_index_same_shape ... ok
+test tests::g03_abab_chain_accepted ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 96.44s
+

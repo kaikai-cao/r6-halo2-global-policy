@@ -1,0 +1,26 @@
+R6.5-J.3 — filled / witnessless vk.pinned() comparison
+METHOD=Python hashlib.sha256 over raw bytes extracted between PINNED_BEGIN/PINNED_END markers
+NOTE=Debug representation only; not a cryptographic soundness or ZK proof
+SOURCE=results/R6.5-J.3/main.txt
+
+FILLED_LEN=78069
+WITNESSLESS_LEN=78069
+FILLED_SHA256=5e78f5be217a989bd215af1b7269da846b45b745c45d29417b154f9f8e35fbe1
+WITNESSLESS_SHA256=5e78f5be217a989bd215af1b7269da846b45b745c45d29417b154f9f8e35fbe1
+BYTE_EQUAL=True
+FIRST_DIFFERENCE_OFFSET=none
+
+FIELD,num_fixed_columns,filled=22,witnessless=22,equal=True
+FIELD,num_advice_columns,filled=87,witnessless=87,equal=True
+FIELD,num_instance_columns,filled=1,witnessless=1,equal=True
+FIELD,num_selectors,filled=19,witnessless=19,equal=True
+FIELD,minimum_degree,filled=None,witnessless=None,equal=True
+FIELD,fixed_query_indices_from_gates,filled=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],witnessless=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],equal=True
+FIELD,fixed_queries,filled_len=1244,witnessless_len=1244,equal=True
+FIELD,advice_queries,filled_len=5677,witnessless_len=5677,equal=True
+FIELD,instance_queries,filled_len=59,witnessless_len=59,equal=True
+
+J2_BASELINE_WITNESSLESS_SHA256=a55d13b765ec3b8fd81af0e104e62b3185761328a1d0297d1a38b8b950094b8a
+DIFFERS_FROM_J2_WITNESSLESS=True
+
+DECISION=PINNED_EQUALITY_PASS

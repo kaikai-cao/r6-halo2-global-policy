@@ -1,0 +1,68 @@
+R6.5-J.3 — witnessless full-layout source audit
+FIXED_PARENT=aec6161f7818a97ec1ac87918bd2d1ca00732ee8
+BRANCH=r6-5j3-without-witnesses-layout-fix
+AUDIT_FILE=src/aasmt_circuit.rs
+AUDIT_METHOD=read final rustfmt-formatted source + git diff hunks against fixed parent + grep value-assignment sites
+
+[1] Public Circuit API and early return
+- :708-710 AasmtCircuit { witness: Option<AasmtWitness> } unchanged.
+- :716-718 without_witnesses() still returns Self { witness: None }; no real witness is retained or copied.
+- :1212-1221 witness=None selects a local AasmtWitness::for_unknown_layout() placeholder; known=false.
+- SEARCH_RESULT: no `None => return Ok(())` remains in synthesize(); the J.2 early return was removed.
+- Both modes flow through the same region calls, 256-level loops, hashes, lookups and all seven instance bindings.
+
+[2] Layout-only placeholder
+- :151-185 AasmtWitness::for_unknown_layout() constructs deterministic fixed-field values only.
+- inner_old_path and inner_new_path each contain 256 entries `(F::ZERO, [F::ZERO; 4], false)`.
+- base.outer_path contains 256 `(F::ZERO, false)` entries.
+- All negative-fixture options are None; base.old_leaf_override is None.
+- kind=1 REGISTER, action=ACTION_EXPORT, budget=0, epoch=0, versions 0->1, GV 0->1.
+- The placeholder is never stored in AasmtCircuit.witness and is not an authorization witness.
+
+[3] Unknown-value helper
+- :296-301 witness_value<T: Copy>(known, value) -> Value::known(value) only when known=true, otherwise Value::unknown().
+- Fixed columns, table cells and protocol domain separators do NOT use this helper.
+
+[4] Key source and key decomposition
+- :392-491 key_bits(..., known) applies witness_value to key bits (:413), canonical diff advice (:480) and borrow advice (:486).
+- :416 and :490 retain the constant-zero constraints on the last bit and final borrow; :456 retains borrow_0=0.
+- :370-388 key_pow2 fixed assignments and key accumulator gate remain unchanged; accumulator next values are Value-derived and become unknown when bits are unknown.
+- :415 canon_m fixed assignments remain known; canonical range gate unchanged.
+- :1237-1240 key_source/key_bits calls pass known; :1670-1674 key_source advice is unknown in witnessless mode.
+
+[5] Base region
+- :1243 wv = witness_value(known, .).
+- :1251-1330 all witness-dependent base advice assignments use wv: id/tag copy sources, issuer, kind, action, budget, epoch, local versions, GV cells, record epochs, blindings, status, old record hash, old leaf, leaf Q old/new.
+- :1289-1296 record_epoch_new remains an advice cell and :1410 still uses Word::Copy(&ren); Word::Const(F::from(record_epoch_new)) was NOT restored.
+- :1261-1305 gv_override and status_new_override are ignored in witnessless mode; no override may change the region graph.
+- Selectors q_bool/q_epoch/q_old_leaf/q_status/q_leaf_q/q_range are enabled exactly as before.
+
+[6] Inner AASMT paths (x2, 256 levels each)
+- :501-699 walk_aasmt(..., known, ...) retains the 256-level loop and all region boundaries.
+- :529 sibling H advice uses witness_value(known, sib_h).
+- :551-562 sibling Q override is ignored when witnessless; every q_sib[j] assignment uses witness_value.
+- :615-625 parent Q override is ignored when witnessless; parent sums remain Value-derived and become unknown.
+- :657-659 D_AASMT_NODE is Value::known and constrain_constant; h_left/h_right/q_left/q_right/parent node words are copies/Value-derived.
+- Peer equality constraints for old/new siblings remain in place.
+- u64_gadget inputs are Value-derived; limbs become unknown, while range/limb table assignments and lookup gates remain known/unchanged.
+
+[7] Outer paths (x2, 256 levels each)
+- :703-765 walk_outer(..., known, ...) retains the 256-level loop.
+- :724-728 sibling advice uses witness_value(known, sib); bit/left/right cells are copies/Value-derived.
+- :754-756 D_NODE is Value::known and constrain_constant.
+- Old/new outer sibling equality through peers remains enabled.
+
+[8] Hashes, instances and fixed parameters
+- :1384/:1402/:1535/:1554/:1576/:1586/:1601/:1611 Word::Const entries remain protocol domain separators only (d_event, d_record, d_aggregate, agent_leaf_v2_tag).
+- Poseidon node words use D_AASMT_NODE/D_NODE via constrain_constant; all other node words are advice copies with unknown values in witnessless mode.
+- :1179/:1193 range_0_100 and limb_16bit tables are still assigned with known values.
+- :1653-1657 all seven constrain_instance calls execute in both modes: [R_global_old, R_global_new, C_event, GV_old, GV_new, C_Q_old, C_Q_new].
+
+[9] Conditional branches
+- sib/q parent overrides (:1438-1439, :551, :615), arith_q/b override (:1470), cq_blinding_override (:1528/:1547) and leaf_version_override (:1572/:1597) are gated by known=false and cannot enable negative fixtures in witnessless synthesis.
+- The remaining host-side choices use placeholder fixed values only; they do not depend on any real witness field.
+
+[10] Change scope
+- git diff hunks against the fixed parent touch only: AasmtWitness helper, witness_value helper, synthesize/data-flow helpers, and tests. No hunk falls in Circuit::configure gate/lookup definitions.
+- No change to src/lib.rs, Cargo.toml, Cargo.lock, B2 source, J.1/J.1.1/J.2 artifacts, I Params, main or historical branches.
+- This audit reports structural facts only. It does not claim soundness, zero knowledge, anonymity, or real-proof validity.

@@ -1,0 +1,7 @@
+R6.5-J.3 result manifest
+METHOD=Python hashlib.sha256 over raw file bytes, chunked 1 MiB reads
+GENERATED_UTC=2026-11-29T15:29:49.654653+00:00
+main.txt=1bc231c917100652153fcece6cf4981b4258af68b21cd354d4284afdfb57361f
+vk-comparison.txt=fe13a33b4a6f15301c1e365314f68a7029427e476473fe7fad8cd27e5318b50e
+source-audit.txt=5505f64bee09f009b07db42b3416a68e13a2c38b8d91fd0a4768d4ddf8092414
+resource-summary.csv=da5d96fe1899e477201ae45248250b37335341ab333909f22892e87e15ab77a1

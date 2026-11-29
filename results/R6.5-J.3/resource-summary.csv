@@ -1,0 +1,15 @@
+mode,stage,elapsed_ms,peak_ws_mb,peak_private_mb,samples
+mock,scenario_oracle,189,9.547,2.086,4
+mock,scenario_t0,900,12.582,2.422,18
+mock,scenario_t1,990,12.680,2.520,20
+mock,mock_prover_t0,9920,2090.727,2094.176,197
+mock,mock_prover_t1,9942,2091.098,2094.715,197
+mock,mock_prover_epoch_neg,9937,2091.555,2094.957,198
+filled,scenario_oracle,191,9.098,2.043,4
+filled,scenario_t0,934,9.520,2.379,19
+filled,params_load,2326,42.160,35.230,46
+filled,keygen_vk,138144,1914.406,1910.309,2745
+witnessless,scenario_oracle,185,9.109,2.043,4
+witnessless,scenario_t0,875,9.516,2.367,18
+witnessless,params_load,2266,42.645,35.477,45
+witnessless,keygen_vk,143022,1914.531,1910.406,2841

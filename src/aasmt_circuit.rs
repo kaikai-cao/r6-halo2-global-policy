@@ -144,6 +144,41 @@ impl AasmtWitness {
         self
     }
 
+    /// R6.5-J.3: deterministic shape-only placeholder for `witness=None`.
+    /// It exists solely to drive loop bounds and region layout. It carries no
+    /// authorization meaning, is never stored in `AasmtCircuit.witness`, and
+    /// every witness-dependent advice assignment derived from it is unknown.
+    fn for_unknown_layout() -> Self {
+        let base = FullWitness {
+            kind: 1, // REGISTER: same honest branch as the J.1 T0 scenario.
+            id: F::from(1u64),
+            issuer: F::from(1u64),
+            tag: F::from(1u64),
+            action: crate::model::ACTION_EXPORT,
+            budget: 0,
+            epoch: 0,
+            c_e_old: 0,
+            c_d_old: 0,
+            c_r_old: 0,
+            b_old: 0,
+            c_e_new: 0,
+            c_d_new: 0,
+            c_r_new: 0,
+            b_new: 0,
+            version_old: 0,
+            version_new: 1,
+            r_q_old: F::ZERO,
+            r_q_new: F::ZERO,
+            record_epoch_old: 0,
+            record_epoch_new: 1,
+            inner_path: Vec::new(),
+            outer_path: vec![(F::ZERO, false); AASMT_LEVELS],
+            old_leaf_override: None,
+        };
+        let path = vec![(F::ZERO, [F::ZERO; 4], false); AASMT_LEVELS];
+        Self::new(base, path.clone(), path).with_global_versions(0, 1)
+    }
+
     /// Seven instances computed from AASMT inner roots (not from the legacy
     /// hash-only inner tree). The outer tree stays hash-only by design.
     ///
@@ -254,6 +289,18 @@ pub struct AasmtConfig {
     instance: Column<Instance>,
 }
 
+/// R6.5-J.3: one helper for the two synthesis modes. Filled witnesses keep
+/// every existing `Value::known(...)` path unchanged; witnessless synthesis
+/// keeps only the layout shape and makes all witness-dependent advice cells
+/// unknown. Fixed columns, lookups and domain separators never use this.
+fn witness_value<T: Copy>(known: bool, value: T) -> Value<T> {
+    if known {
+        Value::known(value)
+    } else {
+        Value::unknown()
+    }
+}
+
 fn limb_values(v: F) -> [F; 4] {
     let repr = v.to_repr();
     let mut bytes = [0u8; 16];
@@ -347,6 +394,7 @@ impl AasmtConfig {
         layouter: &mut L,
         cell: &AssignedCell<F, F>,
         bits: &[bool],
+        known: bool,
     ) -> Result<Vec<AssignedCell<F, F>>, Error> {
         assert_eq!(bits.len(), FULL_KEY_BITS);
         let (cells, acc_last) = layouter.assign_region(
@@ -362,7 +410,7 @@ impl AasmtConfig {
                         || format!("bit_{i}"),
                         self.key_bit,
                         i,
-                        || Value::known(if bits[i] { F::ONE } else { F::ZERO }),
+                        || witness_value(known, if bits[i] { F::ONE } else { F::ZERO }),
                     )?;
                     if i == FULL_KEY_BITS - 1 {
                         region.constrain_constant(bit.cell(), F::ZERO)?;
@@ -429,13 +477,13 @@ impl AasmtConfig {
                         || format!("d_{i}"),
                         self.canon_d,
                         i,
-                        || Value::known(F::from(d as u64)),
+                        || witness_value(known, F::from(d as u64)),
                     )?;
                     last = region.assign_advice(
                         || format!("borrow_{}", i + 1),
                         self.canon_b,
                         i + 1,
-                        || Value::known(F::from(next_borrow as u64)),
+                        || witness_value(known, F::from(next_borrow as u64)),
                     )?;
                     borrow = next_borrow;
                 }
@@ -457,6 +505,7 @@ impl AasmtConfig {
         leaf_q: [AssignedCell<F, F>; 4],
         path: &[crate::aasmt::PathEntry],
         bits: &[AssignedCell<F, F>],
+        known: bool,
         peers: Option<&[AasmtPeer]>,
         sibling_q_override: Option<(usize, usize, F)>,
         parent_q_override: Option<(usize, usize, F)>,
@@ -477,7 +526,7 @@ impl AasmtConfig {
                         || "h_sib",
                         self.sel_h_sib,
                         0,
-                        || Value::known(*sib_h),
+                        || witness_value(known, *sib_h),
                     )?;
                     if let Some(p) = peers {
                         region.constrain_equal(hs.cell(), p[i].h.cell())?;
@@ -499,14 +548,18 @@ impl AasmtConfig {
                     for j in 0..4 {
                         qc[j] =
                             Some(q[j].copy_advice(|| "q_cur", &mut region, self.q_cur[j], 0)?);
-                        let forced = sibling_q_override
-                            .filter(|(li, lj, _)| *li == i && *lj == j)
-                            .map(|(_, _, v)| v);
+                        let forced = if known {
+                            sibling_q_override
+                                .filter(|(li, lj, _)| *li == i && *lj == j)
+                                .map(|(_, _, v)| v)
+                        } else {
+                            None
+                        };
                         qs[j] = Some(region.assign_advice(
                             || "q_sib",
                             self.q_sib[j],
                             0,
-                            || Value::known(forced.unwrap_or(sib_q[j])),
+                            || witness_value(known, forced.unwrap_or(sib_q[j])),
                         )?);
                         if let Some(p) = peers {
                             region
@@ -559,9 +612,13 @@ impl AasmtConfig {
                             .copied()
                             .zip(q_right[j].value().copied())
                             .map(|(l, r)| l + r);
-                        let forced = parent_q_override
-                            .filter(|(li, lj, _)| *li == i && *lj == j)
-                            .map(|(_, _, v)| v);
+                        let forced = if known {
+                            parent_q_override
+                                .filter(|(li, lj, _)| *li == i && *lj == j)
+                                .map(|(_, _, v)| v)
+                        } else {
+                            None
+                        };
                         out[j] = Some(region.assign_advice(
                             || "q_parent",
                             self.q_parent[j],
@@ -649,6 +706,7 @@ impl AasmtConfig {
         leaf: AssignedCell<F, F>,
         path: &[(F, bool)],
         bits: &[AssignedCell<F, F>],
+        known: bool,
         peers: Option<&[AssignedCell<F, F>]>,
         name: &str,
     ) -> Result<(AssignedCell<F, F>, Vec<AssignedCell<F, F>>), Error> {
@@ -663,8 +721,12 @@ impl AasmtConfig {
                 || format!("{name}_sel_{i}"),
                 |mut region| {
                     let c = cur.copy_advice(|| "cur", &mut region, self.sel_h_cur, 0)?;
-                    let s =
-                        region.assign_advice(|| "sib", self.sel_h_sib, 0, || Value::known(*sib))?;
+                    let s = region.assign_advice(
+                        || "sib",
+                        self.sel_h_sib,
+                        0,
+                        || witness_value(known, *sib),
+                    )?;
                     if let Some(p) = peers {
                         region.constrain_equal(s.cell(), p[i].cell())?;
                     }
@@ -1143,9 +1205,18 @@ impl Circuit<F> for AasmtCircuit {
             },
         )?;
 
-        let w = match &self.witness {
-            Some(w) => w,
-            None => return Ok(()),
+        // R6.5-J.3: keep the exact same production synthesis graph in both
+        // modes. A `None` witness only changes advice VALUES to unknown; it
+        // must never shorten the layout. The placeholder lives for this
+        // synthesize call only and derives no value from the real witness.
+        let placeholder = if self.witness.is_none() {
+            Some(AasmtWitness::for_unknown_layout())
+        } else {
+            None
+        };
+        let (w, known) = match &self.witness {
+            Some(w) => (w, true),
+            None => (placeholder.as_ref().expect("layout placeholder"), false),
         };
         let b = &w.base;
         let id_bits_vec: Vec<bool> = {
@@ -1163,64 +1234,80 @@ impl Circuit<F> for AasmtCircuit {
         // One authoritative source cell per key. The path direction bits and
         // every record/event hash must use the SAME cell, otherwise the path
         // could be redirected to a different key than the record commitment.
-        let id_src = key_source(&mut layouter, &config, b.id)?;
-        let tag_src = key_source(&mut layouter, &config, b.tag)?;
-        let id_bits = config.key_bits(&mut layouter, &id_src, &id_bits_vec)?;
-        let tag_bits = config.key_bits(&mut layouter, &tag_src, &tag_bits_vec)?;
+        let id_src = key_source(&mut layouter, &config, b.id, known)?;
+        let tag_src = key_source(&mut layouter, &config, b.tag, known)?;
+        let id_bits = config.key_bits(&mut layouter, &id_src, &id_bits_vec, known)?;
+        let tag_bits = config.key_bits(&mut layouter, &tag_src, &tag_bits_vec, known)?;
 
         // Base region: all non-root witness values and leaf contributions.
+        let wv = |v: F| witness_value(known, v);
         let base = layouter.assign_region(
             || "base",
             |mut region| {
-                let av = |v: u64| Value::known(F::from(v));
                 let id = id_src.copy_advice(|| "id", &mut region, config.id, 0)?;
                 let tag = tag_src.copy_advice(|| "tag", &mut region, config.tag, 0)?;
                 let mut assign =
                     |col, v, name: &'static str| region.assign_advice(|| name, col, 0, || v);
-                let issuer = assign(config.issuer, Value::known(b.issuer), "issuer")?;
-                let kind = assign(config.kind, av(b.kind), "kind")?;
-                let action = assign(config.action, av(b.action), "action")?;
-                let budget = assign(config.budget, av(b.budget), "budget")?;
-                let epoch = assign(config.epoch, av(b.epoch), "epoch")?;
-                let vo = assign(config.version_old, av(b.version_old), "vo")?;
-                let vn = assign(config.version_new, av(b.version_new), "vn")?;
-                // R6.5-B: system-wide version witness cells. Negative fixture
-                // `gv_override` injects a value that disagrees with the public
-                // instance, so the instance binding below must reject it.
-                let gvo_val = match w.gv_override {
-                    Some((true, v)) => Value::known(v),
-                    _ => av(w.global_version_old),
+                let issuer = assign(config.issuer, wv(b.issuer), "issuer")?;
+                let kind = assign(config.kind, wv(F::from(b.kind)), "kind")?;
+                let action = assign(config.action, wv(F::from(b.action)), "action")?;
+                let budget = assign(config.budget, wv(F::from(b.budget)), "budget")?;
+                let epoch = assign(config.epoch, wv(F::from(b.epoch)), "epoch")?;
+                let vo = assign(config.version_old, wv(F::from(b.version_old)), "vo")?;
+                let vn = assign(config.version_new, wv(F::from(b.version_new)), "vn")?;
+                // R6.5-B: system-wide version witness cells. The negative
+                // fixture is deliberately disabled in witnessless mode; the
+                // region graph must not depend on override values.
+                let gvo_val = if known {
+                    match w.gv_override {
+                        Some((true, v)) => Value::known(v),
+                        _ => wv(F::from(w.global_version_old)),
+                    }
+                } else {
+                    Value::unknown()
                 };
-                let gvn_val = match w.gv_override {
-                    Some((false, v)) => Value::known(v),
-                    _ => av(w.global_version_new),
+                let gvn_val = if known {
+                    match w.gv_override {
+                        Some((false, v)) => Value::known(v),
+                        _ => wv(F::from(w.global_version_new)),
+                    }
+                } else {
+                    Value::unknown()
                 };
                 let gvo = assign(config.global_version_old, gvo_val, "gvo")?;
                 let gvn = assign(config.global_version_new, gvn_val, "gvn")?;
-                let _reo = assign(config.record_epoch_old, av(b.record_epoch_old), "reo")?;
+                let _reo = assign(
+                    config.record_epoch_old,
+                    wv(F::from(b.record_epoch_old)),
+                    "reo",
+                )?;
                 // R6.5-J.1: retain the advice cell. It is constrained by the
                 // `epoch binding` gate (record_epoch_new == version_new) and is
                 // reused by the new-record hash via Word::Copy. Previously the
                 // dynamic epoch was also written into a fixed column through
                 // Word::Const, binding the VK to one specific witness value.
-                let ren = assign(config.record_epoch_new, av(b.record_epoch_new), "ren")?;
-                let r_q_old = assign(config.r_q_old, Value::known(b.r_q_old), "rqo")?;
-                let r_q_new = assign(config.r_q_new, Value::known(b.r_q_new), "rqn")?;
-                let status = match w.status_new_override {
-                    Some(v) => Value::known(v),
-                    None => av(if b.kind == 1 { 1 } else { 2 }),
+                let ren = assign(
+                    config.record_epoch_new,
+                    wv(F::from(b.record_epoch_new)),
+                    "ren",
+                )?;
+                let r_q_old = assign(config.r_q_old, wv(b.r_q_old), "rqo")?;
+                let r_q_new = assign(config.r_q_new, wv(b.r_q_new), "rqn")?;
+                let status = if known {
+                    match w.status_new_override {
+                        Some(v) => Value::known(v),
+                        None => wv(F::from(if b.kind == 1 { 1 } else { 2 })),
+                    }
+                } else {
+                    Value::unknown()
                 };
                 let status_new = assign(config.status_new, status, "status_new")?;
                 let old_hash = assign(
                     config.old_rec_hash,
-                    Value::known(b.old_record_commitment()),
+                    wv(b.old_record_commitment()),
                     "old_rec_hash",
                 )?;
-                let old_leaf = assign(
-                    config.old_leaf,
-                    Value::known(b.old_leaf_value()),
-                    "old_leaf",
-                )?;
+                let old_leaf = assign(config.old_leaf, wv(b.old_leaf_value()), "old_leaf")?;
 
                 // Leaf Q contributions are derived from action/kind/budget
                 // cells by q_leaf_q; these assigned cells are their witnesses.
@@ -1237,8 +1324,8 @@ impl Circuit<F> for AasmtCircuit {
                 let mut lqo: [Option<AssignedCell<F, F>>; 4] = core::array::from_fn(|_| None);
                 let mut lqn: [Option<AssignedCell<F, F>>; 4] = core::array::from_fn(|_| None);
                 for j in 0..4 {
-                    lqo[j] = Some(assign(config.leaf_q_old[j], Value::known(old_q[j]), "lqo")?);
-                    lqn[j] = Some(assign(config.leaf_q_new[j], Value::known(new_q[j]), "lqn")?);
+                    lqo[j] = Some(assign(config.leaf_q_old[j], wv(old_q[j]), "lqo")?);
+                    lqn[j] = Some(assign(config.leaf_q_new[j], wv(new_q[j]), "lqn")?);
                 }
                 config.q_bool.enable(&mut region, 0)?;
                 config.q_epoch.enable(&mut region, 0)?;
@@ -1334,6 +1421,7 @@ impl Circuit<F> for AasmtCircuit {
             leaf_q_old,
             &w.inner_old_path,
             &id_bits,
+            known,
             None,
             None,
             None,
@@ -1345,9 +1433,10 @@ impl Circuit<F> for AasmtCircuit {
             leaf_q_new,
             &w.inner_new_path,
             &id_bits,
+            known,
             Some(&peers_old),
-            w.sibling_q_override,
-            w.parent_q_override,
+            if known { w.sibling_q_override } else { None },
+            if known { w.parent_q_override } else { None },
             "aasmt_new",
         )?;
 
@@ -1378,10 +1467,14 @@ impl Circuit<F> for AasmtCircuit {
                 ];
                 let mut qs: [Option<AssignedCell<F, F>>; 8] = core::array::from_fn(|_| None);
                 for j in 0..8 {
-                    let forced = match (j, w.arith_q_override, w.b_override) {
-                        (7, _, Some(v)) => Some(v),
-                        (_, Some(vals), _) => Some(vals[j]),
-                        _ => None,
+                    let forced = if known {
+                        match (j, w.arith_q_override, w.b_override) {
+                            (7, _, Some(v)) => Some(v),
+                            (_, Some(vals), _) => Some(vals[j]),
+                            _ => None,
+                        }
+                    } else {
+                        None
                     };
                     qs[j] = Some(match forced {
                         Some(v) => region.assign_advice(
@@ -1432,7 +1525,7 @@ impl Circuit<F> for AasmtCircuit {
         )?;
 
         let cq_old = {
-            let rq = match w.cq_blinding_override {
+            let rq = match if known { w.cq_blinding_override } else { None } {
                 Some((true, v)) => Word::Const(v),
                 _ => Word::Copy(&r_old_arith),
             };
@@ -1451,7 +1544,7 @@ impl Circuit<F> for AasmtCircuit {
             config.hash::<6, _>(&mut layouter, words.try_into().unwrap(), "cq_old")?
         };
         let cq_new = {
-            let rq = match w.cq_blinding_override {
+            let rq = match if known { w.cq_blinding_override } else { None } {
                 Some((false, v)) => Word::Const(v),
                 _ => Word::Copy(&r_new_arith),
             };
@@ -1476,7 +1569,7 @@ impl Circuit<F> for AasmtCircuit {
         // recomputation. A negative fixture may inject a divergent version
         // word, which then breaks the global-root instance binding.
         let agent_old = {
-            let words = match w.leaf_version_override {
+            let words = match if known { w.leaf_version_override } else { None } {
                 Some((true, v)) => config.words(
                     &mut layouter,
                     &[
@@ -1501,7 +1594,7 @@ impl Circuit<F> for AasmtCircuit {
             config.hash::<4, _>(&mut layouter, words.try_into().unwrap(), "agent_old")?
         };
         let agent_new = {
-            let words = match w.leaf_version_override {
+            let words = match if known { w.leaf_version_override } else { None } {
                 Some((false, v)) => config.words(
                     &mut layouter,
                     &[
@@ -1530,6 +1623,7 @@ impl Circuit<F> for AasmtCircuit {
             agent_old,
             &b.outer_path,
             &tag_bits,
+            known,
             None,
             "outer_old",
         )?;
@@ -1543,6 +1637,7 @@ impl Circuit<F> for AasmtCircuit {
             agent_new,
             outer_new_path,
             &tag_bits,
+            known,
             Some(&outer_peers_old),
             "outer_new",
         )?;
@@ -1572,10 +1667,11 @@ fn key_source(
     layouter: &mut impl Layouter<F>,
     config: &AasmtConfig,
     value: F,
+    known: bool,
 ) -> Result<AssignedCell<F, F>, Error> {
     layouter.assign_region(
         || "key_source",
-        |mut region| region.assign_advice(|| "key", config.id, 0, || Value::known(value)),
+        |mut region| region.assign_advice(|| "key", config.id, 0, || witness_value(known, value)),
     )
 }
 
@@ -2048,6 +2144,47 @@ mod tests {
             .0;
         let inst = w_tampered.instance(old_h, new_h);
         (w_tampered, inst, divergence, changed)
+    }
+
+    // --- R6.5-J.3 witnessless layout placeholder -------------------------
+
+    #[test]
+    fn j3_without_witnesses_clears_witness() {
+        let (w, _) = register_scenario();
+        let filled = AasmtCircuit { witness: Some(w) };
+        let wl = filled.without_witnesses();
+        assert!(wl.witness.is_none(), "J.3 must keep witness=None");
+    }
+
+    #[test]
+    fn j3_unknown_layout_placeholder_has_full_shape() {
+        let p = AasmtWitness::for_unknown_layout();
+        assert_eq!(p.inner_old_path.len(), AASMT_LEVELS);
+        assert_eq!(p.inner_new_path.len(), AASMT_LEVELS);
+        assert_eq!(p.base.outer_path.len(), AASMT_LEVELS);
+        assert!(p.outer_new_path.is_none());
+        assert!(p.sibling_q_override.is_none());
+        assert!(p.parent_q_override.is_none());
+        assert!(p.arith_q_override.is_none());
+        assert!(p.cq_blinding_override.is_none());
+        assert!(p.b_override.is_none());
+        assert!(p.status_new_override.is_none());
+        assert!(p.gv_override.is_none());
+        assert!(p.leaf_version_override.is_none());
+        assert!(p.base.old_leaf_override.is_none());
+    }
+
+    #[test]
+    fn j3_filled_witness_shape_and_values_unchanged() {
+        let (w, inst) = register_scenario();
+        assert_eq!(w.base.kind, 1);
+        assert_eq!(w.base.action, ACTION_EXPORT);
+        assert_eq!(w.inner_old_path.len(), AASMT_LEVELS);
+        assert_eq!(w.inner_new_path.len(), AASMT_LEVELS);
+        assert_eq!(w.base.outer_path.len(), AASMT_LEVELS);
+        assert_eq!(w.base.record_epoch_new, w.base.version_new);
+        assert_eq!(inst.len(), 7);
+        assert!(mock_ok(&w, &inst), "filled REGISTER must remain valid");
     }
 
     // --- R6.4-B.1 minimal outer-path binding tests -----------------------

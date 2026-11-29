@@ -1,0 +1,53 @@
+﻿=== R6.5-C ENVIRONMENT ===
+CAPTURED_UTC=2026-11-29T05:59:23.8405571+00:00
+--- rustc -Vv ---
+rustc 1.98.1 (48a229cea 2026-09-01)
+binary: rustc
+commit-hash: 48a229ceaefd4985c50990b14116b6d856af0985
+commit-date: 2026-09-01
+host: x86_64-pc-windows-gnu
+release: 1.98.1
+LLVM version: 22.1.8
+--- cargo -V ---
+cargo 1.98.1 (797e8a9bc 2026-08-05)
+--- git rev-parse HEAD ---
+1531e3cd53b090e86be0615d31301533d93ddb41
+--- git status --short ---
+ M src/bin/aasmt_proof_diag.rs
+--- git branch --show-current ---
+r6-5c-k18-real-proof-feasibility
+--- processor ---
+
+
+Name                      : Intel(R) Core(TM) i7-14700
+NumberOfCores             : 20
+NumberOfLogicalProcessors : 28
+--- physical memory ---
+
+
+TotalPhysicalMemory : 34031325184
+--- OS memory ---
+
+
+FreePhysicalMemory     : 16833200
+TotalVisibleMemorySize : 33233716
+--- pagefile ---
+
+Name            AllocatedBaseSize CurrentUsage PeakUsage
+----            ----------------- ------------ ---------
+C:\pagefile.sys             12240          872     14426
+--- disk D: ---
+
+
+Name : D
+Used : 125106372608
+Free : 137036574720
+PARAMS_CACHE,present=true,path=D:\Research\r6-halo2-global-policy\results\r6_3e_params_k18.bin,bytes=16777284
+PAGEFILE_CONFIG,note=not_modified_by_this_task
+
+--- halo2 dependency ---
+halo2_proofs=0.4.0 (Cargo.lock)
+pasta_curves=0.6.0 (Cargo.lock)
+--- release build settings ---
+profile=release, opt-level=3; halo2 features=batch,floor-planner-v1-legacy-pdqsort; multicore feature NOT enabled
+target=x86_64-pc-windows-gnu

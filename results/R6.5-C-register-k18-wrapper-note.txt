@@ -1,0 +1,6 @@
+REGISTER K18 proof process completed successfully and emitted RESULT,success=true,proof_bytes=16384. $LASTEXITCODE was 0.
+
+The PowerShell wrapper's follow-up attempt to write the exit-code file used Set-Content -FilePath, which is unsupported by Windows PowerShell 5.1, so it emitted a parameter-binding error after the proof process had finished. This did not affect the proof process, its stdout log, or its exit code. The exit-code file was subsequently written with EXIT=0.
+
+Wrapper stderr:
+Set-Content : A parameter cannot be found that matches parameter name 'FilePath'.

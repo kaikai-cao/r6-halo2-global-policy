@@ -1,0 +1,8 @@
+DIAG,R6.5-C,k=18,scenario=REVOKE,stop_after=witness,pid=34808
+STAGE,metadata,START,epoch_ms=1795932026428,since_start_ms=0
+CIRCUIT,minimum_rows=8,blinding_factors=5,advice_columns=87,fixed_columns=10,instance_columns=1,selectors=19
+STAGE,metadata,END,epoch_ms=1795932026429,since_start_ms=0,elapsed_ms=0,ws_mb=9.5,private_mb=2.1,peak_ws_mb=9.5,peak_private_mb=2.1,samples=1
+STAGE,witness,START,epoch_ms=1795932026429,since_start_ms=0
+SCENARIO,R6.5-C,two_agents=true,tag_a=7,tag_b=8,revoke=true,genesis_sealed_before=true,genesis_sealed_after=true,outer_path_len=256,a_v_before=2,b_v_before=1,a_v_after=3,b_v_after=1,gv_old=3,gv_new=4,ab_divergence_level=3,b_sibling_changed_levels=[3],b_records=1,old_root=0x21eb1fa4e4a07380e80dd76abacee9683c43399505b421e05ac971ee46ff1c85,new_root=0x3133c78705fc02b6716825ccac926e68e206219111b448e668066cebe0718340
+STAGE,witness,END,epoch_ms=1795932028439,since_start_ms=2010,elapsed_ms=2009,ws_mb=10.1,private_mb=2.4,peak_ws_mb=10.1,peak_private_mb=2.5,samples=39
+EXIT=0

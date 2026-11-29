@@ -1,0 +1,6 @@
+a7b878c460c7dfcecec94d36ffd854f9332ac7e745c8bdbbdfff334c5d446a89 *results/R6.5-J.1/t0-register-proof.bin
+bca78d7e5968ba421cc1259ad6d7c9d770f5547ea88bdeff854f0932c98b6c66 *results/R6.5-J.1/t1-register-proof.bin
+1152e3b3abf9fd975486ea755c011738ff7c62f95302546300ba4de011e449bb *results/R6.5-J.1/main.txt
+5a941b3a026eb570ba50c2a06cf97b30381122d759ea3f13ce7a90a3481c8e33 *results/R6.5-J.1/resource-samples.csv
+423bfe0dbb090d0c8665a4b74ab8a2d433f0a093e59f4e2df9d45876ec77e346 *results/R6.5-J.1/resource-summary.csv
+b31e8be71c5fdbacf11b06a63a53b097d67059272346ee02dd6586f08fe20ecb *results/R6.5-J.1/params-sha256.txt

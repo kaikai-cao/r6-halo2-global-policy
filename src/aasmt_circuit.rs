@@ -1198,7 +1198,12 @@ impl Circuit<F> for AasmtCircuit {
                 let gvo = assign(config.global_version_old, gvo_val, "gvo")?;
                 let gvn = assign(config.global_version_new, gvn_val, "gvn")?;
                 let _reo = assign(config.record_epoch_old, av(b.record_epoch_old), "reo")?;
-                let _ren = assign(config.record_epoch_new, av(b.record_epoch_new), "ren")?;
+                // R6.5-J.1: retain the advice cell. It is constrained by the
+                // `epoch binding` gate (record_epoch_new == version_new) and is
+                // reused by the new-record hash via Word::Copy. Previously the
+                // dynamic epoch was also written into a fixed column through
+                // Word::Const, binding the VK to one specific witness value.
+                let ren = assign(config.record_epoch_new, av(b.record_epoch_new), "ren")?;
                 let r_q_old = assign(config.r_q_old, Value::known(b.r_q_old), "rqo")?;
                 let r_q_new = assign(config.r_q_new, Value::known(b.r_q_new), "rqn")?;
                 let status = match w.status_new_override {
@@ -1251,6 +1256,7 @@ impl Circuit<F> for AasmtCircuit {
                     epoch,
                     vo,
                     vn,
+                    ren,
                     gvo,
                     gvn,
                     r_q_old,
@@ -1273,6 +1279,7 @@ impl Circuit<F> for AasmtCircuit {
             epoch,
             vo,
             vn,
+            ren,
             gvo,
             gvn,
             r_q_old,
@@ -1311,7 +1318,9 @@ impl Circuit<F> for AasmtCircuit {
                     Word::Copy(&tag),
                     Word::Copy(&action),
                     Word::Copy(&budget),
-                    Word::Const(F::from(b.record_epoch_new)),
+                    // R6.5-J.1: use the SAME advice cell that the epoch binding
+                    // gate constrains. No witness-dependent fixed assignment.
+                    Word::Copy(&ren),
                     Word::Copy(&status_new),
                 ],
                 "new_record_words",

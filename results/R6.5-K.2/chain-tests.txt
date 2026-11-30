@@ -1,0 +1,857 @@
+# cargo test --release chain::tests -- --nocapture
+warning: unused import: `PrimeField`
+  --> src\aasmt.rs:17:17
+   |
+17 | use ff::{Field, PrimeField};
+   |                 ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `Fixed` and `dev::MockProver`
+  --> src\agg_circuit.rs:15:5
+   |
+15 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+16 |     plonk::{
+17 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: unused import: `ACTION_DELETE`
+  --> src\agg_circuit.rs:24:20
+   |
+24 | use crate::model::{ACTION_DELETE, ACTION_EXPORT, BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED};
+   |                    ^^^^^^^^^^^^^
+
+warning: unused import: `reg_event`
+  --> src\f12.rs:24:5
+   |
+24 |     reg_event, AgentState, Aggregate, EventKind, ModelError, Oracle, RegistryEvent, ACTION_EXPORT,
+   |     ^^^^^^^^^
+
+warning: unused import: `dev::MockProver`
+  --> src\full_circuit.rs:28:5
+   |
+28 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+
+warning: unused import: `field_to_hex`
+  --> src\full_circuit.rs:37:60
+   |
+37 | use crate::field::{d_aggregate, d_event, d_node, d_record, field_to_hex, poseidon};
+   |                                                            ^^^^^^^^^^^^
+
+warning: unused import: `dev::MockProver`
+  --> src\path_circuit.rs:19:5
+   |
+19 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+
+warning: unused import: `crate::smt::SparseMerkleTree`
+  --> src\path_circuit.rs:29:5
+   |
+29 | use crate::smt::SparseMerkleTree;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `Fixed` and `dev::MockProver`
+  --> src\transition_circuit.rs:27:5
+   |
+27 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+28 |     plonk::{
+29 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: unused import: `ACTION_EXPORT`
+  --> src\transition_circuit.rs:38:44
+   |
+38 |     Aggregate, GrantRecord, RegistryEvent, ACTION_EXPORT, BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED,
+   |                                            ^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+    --> src\aasmt_circuit.rs:1050:17
+     |
+1050 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src\aasmt_circuit.rs:1064:17
+     |
+1064 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+
+warning: unused variable: `g`
+    --> src\aasmt_circuit.rs:1064:17
+     |
+1064 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `g`
+    --> src\aasmt_circuit.rs:1050:17
+     |
+1050 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `old_hash`
+    --> src\aasmt_circuit.rs:1375:13
+     |
+1375 |             old_hash,
+     |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_old_hash`
+
+warning: fields `wn` and `input` are never read
+   --> src\aasmt_circuit.rs:250:5
+    |
+218 | pub struct AasmtConfig {
+    |            ----------- fields in this struct
+...
+250 |     wn: [Column<Advice>; 3],
+    |     ^^
+251 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `AasmtConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `witness_register` is never used
+   --> src\agg_circuit.rs:321:4
+    |
+321 | fn witness_register(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `instance_of` is never used
+   --> src\agg_circuit.rs:350:4
+    |
+350 | fn instance_of(w: &AggWitness) -> Vec<Vec<F>> {
+    |    ^^^^^^^^^^^
+
+warning: fields `root_cell`, `input`, and `const_col` are never read
+   --> src\full_circuit.rs:287:5
+    |
+254 | pub struct FullConfig {
+    |            ---------- fields in this struct
+...
+287 |     root_cell: Column<Advice>,
+    |     ^^^^^^^^^
+288 |     input: Column<Advice>,
+    |     ^^^^^
+289 |     const_col: Column<Fixed>,
+    |     ^^^^^^^^^
+    |
+    = note: `FullConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: constant `PALLAS_P_LE` is never used
+  --> src\full_key_circuit.rs:49:7
+   |
+49 | const PALLAS_P_LE: [u8; 32] = [
+   |       ^^^^^^^^^^^
+
+warning: field `input` is never read
+   --> src\full_key_circuit.rs:230:5
+    |
+198 | pub struct FullKeyConfig {
+    |            ------------- field in this struct
+...
+230 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `FullKeyConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: function `node_hash` is never used
+  --> src\path_circuit.rs:33:4
+   |
+33 | fn node_hash(left: F, right: F) -> F {
+   |    ^^^^^^^^^
+
+warning: field `input` is never read
+   --> src\transition_circuit.rs:258:5
+    |
+235 | pub struct StepConfig {
+    |            ---------- field in this struct
+...
+258 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `StepConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: unused import: `Fixed`
+  --> src\agg_circuit.rs:17:84
+   |
+17 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: unused import: `Fixed`
+  --> src\transition_circuit.rs:29:84
+   |
+29 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: `r6f-halo2-state-transition` (lib) generated 23 warnings (run `cargo fix --lib -p r6f-halo2-state-transition` to apply 15 suggestions)
+warning: `r6f-halo2-state-transition` (lib test) generated 13 warnings (11 duplicates) (run `cargo fix --lib -p r6f-halo2-state-transition --tests` to apply 2 suggestions)
+warning: unused import: `ff::Field`
+  --> src\bin\r6_5_j\main.rs:16:5
+   |
+16 | use ff::Field;
+   |     ^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `ff::Field`
+  --> src\bin\r6_5_j1\main.rs:19:5
+   |
+19 | use ff::Field;
+   |     ^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling r6f-halo2-state-transition v0.1.0 (D:\Research\r6-halo2-global-policy)
+warning: constant `K` is never used
+  --> src\bin\r6_5_j2\main.rs:33:7
+   |
+33 | const K: u32 = 18;
+   |       ^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `ff::Field`
+ --> src\bin\bench.rs:3:5
+  |
+3 | use ff::Field;
+  |     ^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `agent_leaf_v2_tag`
+  --> src\bin\r6_5_g\full_step.rs:38:20
+   |
+38 |     agent_leaf_v2, agent_leaf_v2_tag, SparseMerkleTree, FULL_KEY_BITS,
+   |                    ^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `FULL_KEY_BITS` and `agent_leaf_v2`
+  --> src\bin\r6_5_g\host.rs:22:39
+   |
+22 | use r6f_halo2_state_transition::smt::{agent_leaf_v2, FULL_KEY_BITS};
+   |                                       ^^^^^^^^^^^^^  ^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+    --> src\bin\r6_5_g\full_step.rs:1298:17
+     |
+1298 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src\bin\r6_5_g\full_step.rs:1312:17
+     |
+1312 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+
+warning: unused variable: `g`
+    --> src\bin\r6_5_g\full_step.rs:1312:17
+     |
+1312 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `g`
+    --> src\bin\r6_5_g\full_step.rs:1298:17
+     |
+1298 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `tag_bits`
+    --> src\bin\r6_5_g\full_step.rs:1501:13
+     |
+1501 |         let tag_bits = config.key_bits(&mut layouter, &tag_src, &tag_bits_vec)?;
+     |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_tag_bits`
+
+warning: unused variable: `old_hash`
+    --> src\bin\r6_5_g\full_step.rs:1614:13
+     |
+1614 |             old_hash,
+     |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_old_hash`
+
+warning: unused variable: `inner_new`
+   --> src\bin\r6_5_g\host.rs:101:9
+    |
+101 |     let inner_new = after_tree.path(index).expect("after path");
+    |         ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_inner_new`
+
+warning: variable does not need to be mutable
+   --> src\bin\r6_5_g\host.rs:193:13
+    |
+193 |         let mut oracle = sealed_genesis(n);
+    |             ----^^^^^^
+    |             |
+    |             help: remove this `mut`
+
+warning: fields `wn` and `input` are never read
+   --> src\bin\r6_5_g\full_step.rs:269:5
+    |
+237 | pub struct GStepConfig {
+    |            ----------- fields in this struct
+...
+269 |     wn: [Column<Advice>; 3],
+    |     ^^
+270 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `GStepConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `walk_outer` is never used
+   --> src\bin\r6_5_g\full_step.rs:713:8
+    |
+339 | impl GStepConfig {
+    | ---------------- method in this implementation
+...
+713 |     fn walk_outer<L: Layouter<F>>(
+    |        ^^^^^^^^^^
+
+warning: function `node_hash` is never used
+  --> src\bin\r6_5_g\host.rs:57:4
+   |
+57 | fn node_hash(left: F, right: F) -> F {
+   |    ^^^^^^^^^
+
+warning: method `depth` is never used
+  --> src\bin\r6_5_g\roster.rs:58:12
+   |
+50 | impl IndexedTree {
+   | ---------------- method in this implementation
+...
+58 |     pub fn depth(&self) -> usize {
+   |            ^^^^^
+
+warning: unused import: `agent_leaf_v2_tag`
+  --> src\bin\r6_5_h\full_step.rs:38:20
+   |
+38 |     agent_leaf_v2, agent_leaf_v2_tag, SparseMerkleTree, FULL_KEY_BITS,
+   |                    ^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `FULL_KEY_BITS` and `agent_leaf_v2`
+  --> src\bin\r6_5_h\host.rs:22:39
+   |
+22 | use r6f_halo2_state_transition::smt::{agent_leaf_v2, FULL_KEY_BITS};
+   |                                       ^^^^^^^^^^^^^  ^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+    --> src\bin\r6_5_h\full_step.rs:1399:17
+     |
+1399 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src\bin\r6_5_h\full_step.rs:1413:17
+     |
+1413 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+
+warning: unused variable: `g`
+    --> src\bin\r6_5_h\full_step.rs:1413:17
+     |
+1413 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `g`
+    --> src\bin\r6_5_h\full_step.rs:1399:17
+     |
+1399 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `tag_bits`
+    --> src\bin\r6_5_h\full_step.rs:1601:13
+     |
+1601 |         let tag_bits = config.key_bits(&mut layouter, &tag_src, &tag_bits_vec, shape_only)?;
+     |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_tag_bits`
+
+warning: unused variable: `old_hash`
+    --> src\bin\r6_5_h\full_step.rs:1722:13
+     |
+1722 |             old_hash,
+     |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_old_hash`
+
+warning: unused variable: `inner_new`
+   --> src\bin\r6_5_h\host.rs:101:9
+    |
+101 |     let inner_new = after_tree.path(index).expect("after path");
+    |         ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_inner_new`
+
+warning: variable does not need to be mutable
+   --> src\bin\r6_5_h\host.rs:193:13
+    |
+193 |         let mut oracle = sealed_genesis(n);
+    |             ----^^^^^^
+    |             |
+    |             help: remove this `mut`
+
+warning: fields `wn`, `input`, and `constant_column` are never read
+   --> src\bin\r6_5_h\full_step.rs:344:5
+    |
+312 | pub struct GStepConfig {
+    |            ----------- fields in this struct
+...
+344 |     wn: [Column<Advice>; 3],
+    |     ^^
+345 |     input: Column<Advice>,
+    |     ^^^^^
+...
+396 |     constant_column: Column<Fixed>,
+    |     ^^^^^^^^^^^^^^^
+    |
+    = note: `GStepConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `walk_outer` is never used
+   --> src\bin\r6_5_h\full_step.rs:803:8
+    |
+414 | impl GStepConfig {
+    | ---------------- method in this implementation
+...
+803 |     fn walk_outer<L: Layouter<F>>(
+    |        ^^^^^^^^^^
+
+warning: struct `GStepCircuitMetadata` is never constructed
+    --> src\bin\r6_5_h\full_step.rs:2316:12
+     |
+2316 | pub struct GStepCircuitMetadata {
+     |            ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `pinned_count` is never used
+    --> src\bin\r6_5_h\full_step.rs:2326:4
+     |
+2326 | fn pinned_count(debug: &str, key: &str) -> usize {
+     |    ^^^^^^^^^^^^
+
+warning: function `pinned_permutation_columns` is never used
+    --> src\bin\r6_5_h\full_step.rs:2340:4
+     |
+2340 | fn pinned_permutation_columns(debug: &str) -> usize {
+     |    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `g_step_metadata` is never used
+    --> src\bin\r6_5_h\full_step.rs:2356:8
+     |
+2356 | pub fn g_step_metadata() -> GStepCircuitMetadata {
+     |        ^^^^^^^^^^^^^^^
+
+warning: struct `GStepCensus` is never constructed
+    --> src\bin\r6_5_h\full_step.rs:2375:12
+     |
+2375 | pub struct GStepCensus {
+     |            ^^^^^^^^^^^
+
+warning: function `poseidon_category` is never used
+    --> src\bin\r6_5_h\full_step.rs:2392:4
+     |
+2392 | fn poseidon_category(name: &str) -> Option<&'static str> {
+     |    ^^^^^^^^^^^^^^^^^
+
+warning: struct `CensusAssignment` is never constructed
+    --> src\bin\r6_5_h\full_step.rs:2410:8
+     |
+2410 | struct CensusAssignment<F: Field> {
+     |        ^^^^^^^^^^^^^^^^
+
+warning: function `g_step_census` is never used
+    --> src\bin\r6_5_h\full_step.rs:2529:8
+     |
+2529 | pub fn g_step_census(w: &GStepWitness, roster_depth: usize) -> GStepCensus {
+     |        ^^^^^^^^^^^^^
+
+warning: fields `roster_size` and `roster_version` are never read
+  --> src\bin\r6_5_h\host.rs:37:9
+   |
+32 | pub struct GScenario {
+   |            --------- fields in this struct
+...
+37 |     pub roster_size: usize,
+   |         ^^^^^^^^^^^
+38 |     pub roster_version: u64,
+   |         ^^^^^^^^^^^^^^
+   |
+   = note: `GScenario` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: function `node_hash` is never used
+  --> src\bin\r6_5_h\host.rs:57:4
+   |
+57 | fn node_hash(left: F, right: F) -> F {
+   |    ^^^^^^^^^
+
+warning: methods `depth` and `fold_path` are never used
+   --> src\bin\r6_5_h\roster.rs:58:12
+    |
+ 50 | impl IndexedTree {
+    | ---------------- methods in this implementation
+...
+ 58 |     pub fn depth(&self) -> usize {
+    |            ^^^^^
+...
+110 |     pub fn fold_path(&self, leaf: F, path: &[(F, bool)]) -> F {
+    |            ^^^^^^^^^
+
+warning: unused import: `agent_leaf_v2_tag`
+  --> src\bin\r6_5_i\full_step.rs:38:20
+   |
+38 |     agent_leaf_v2, agent_leaf_v2_tag, SparseMerkleTree, FULL_KEY_BITS,
+   |                    ^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `FULL_KEY_BITS` and `agent_leaf_v2`
+  --> src\bin\r6_5_i\host.rs:22:39
+   |
+22 | use r6f_halo2_state_transition::smt::{agent_leaf_v2, FULL_KEY_BITS};
+   |                                       ^^^^^^^^^^^^^  ^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+    --> src\bin\r6_5_i\full_step.rs:1399:17
+     |
+1399 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src\bin\r6_5_i\full_step.rs:1413:17
+     |
+1413 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+
+warning: unused variable: `g`
+    --> src\bin\r6_5_i\full_step.rs:1413:17
+     |
+1413 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `g`
+    --> src\bin\r6_5_i\full_step.rs:1399:17
+     |
+1399 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `tag_bits`
+    --> src\bin\r6_5_i\full_step.rs:1601:13
+     |
+1601 |         let tag_bits = config.key_bits(&mut layouter, &tag_src, &tag_bits_vec, shape_only)?;
+     |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_tag_bits`
+
+warning: unused variable: `old_hash`
+    --> src\bin\r6_5_i\full_step.rs:1722:13
+     |
+1722 |             old_hash,
+     |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_old_hash`
+
+warning: unused variable: `inner_new`
+   --> src\bin\r6_5_i\host.rs:101:9
+    |
+101 |     let inner_new = after_tree.path(index).expect("after path");
+    |         ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_inner_new`
+
+warning: variable does not need to be mutable
+   --> src\bin\r6_5_i\host.rs:193:13
+    |
+193 |         let mut oracle = sealed_genesis(n);
+    |             ----^^^^^^
+    |             |
+    |             help: remove this `mut`
+
+warning: fields `wn` and `input` are never read
+   --> src\bin\r6_5_i\full_step.rs:344:5
+    |
+312 | pub struct GStepConfig {
+    |            ----------- fields in this struct
+...
+344 |     wn: [Column<Advice>; 3],
+    |     ^^
+345 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `GStepConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `walk_outer` is never used
+   --> src\bin\r6_5_i\full_step.rs:803:8
+    |
+414 | impl GStepConfig {
+    | ---------------- method in this implementation
+...
+803 |     fn walk_outer<L: Layouter<F>>(
+    |        ^^^^^^^^^^
+
+warning: struct `GStepCircuitMetadata` is never constructed
+    --> src\bin\r6_5_i\full_step.rs:2316:12
+     |
+2316 | pub struct GStepCircuitMetadata {
+     |            ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `pinned_count` is never used
+    --> src\bin\r6_5_i\full_step.rs:2326:4
+     |
+2326 | fn pinned_count(debug: &str, key: &str) -> usize {
+     |    ^^^^^^^^^^^^
+
+warning: function `pinned_permutation_columns` is never used
+    --> src\bin\r6_5_i\full_step.rs:2340:4
+     |
+2340 | fn pinned_permutation_columns(debug: &str) -> usize {
+     |    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `g_step_metadata` is never used
+    --> src\bin\r6_5_i\full_step.rs:2356:8
+     |
+2356 | pub fn g_step_metadata() -> GStepCircuitMetadata {
+     |        ^^^^^^^^^^^^^^^
+
+warning: multiple fields are never read
+    --> src\bin\r6_5_i\full_step.rs:2383:9
+     |
+2375 | pub struct GStepCensus {
+     |            ----------- fields in this struct
+...
+2383 |     pub copy_relations: usize,
+     |         ^^^^^^^^^^^^^^
+2384 |     pub equality_copies: usize,
+     |         ^^^^^^^^^^^^^^^
+2385 |     pub instance_copies: usize,
+     |         ^^^^^^^^^^^^^^^
+2386 |     pub constant_copies: usize,
+     |         ^^^^^^^^^^^^^^^
+2387 |     pub advice_assignments: usize,
+     |         ^^^^^^^^^^^^^^^^^^
+2388 |     pub fixed_assignments: usize,
+     |         ^^^^^^^^^^^^^^^^^
+2389 |     pub selectors_enabled: usize,
+     |         ^^^^^^^^^^^^^^^^^
+     |
+     = note: `GStepCensus` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: fields `roster_size` and `roster_version` are never read
+  --> src\bin\r6_5_i\host.rs:37:9
+   |
+32 | pub struct GScenario {
+   |            --------- fields in this struct
+...
+37 |     pub roster_size: usize,
+   |         ^^^^^^^^^^^
+38 |     pub roster_version: u64,
+   |         ^^^^^^^^^^^^^^
+   |
+   = note: `GScenario` has a derived impl for the trait `Clone`, but this is intentionally ignored during dead code analysis
+
+warning: function `node_hash` is never used
+  --> src\bin\r6_5_i\host.rs:57:4
+   |
+57 | fn node_hash(left: F, right: F) -> F {
+   |    ^^^^^^^^^
+
+warning: methods `depth` and `fold_path` are never used
+   --> src\bin\r6_5_i\roster.rs:58:12
+    |
+ 50 | impl IndexedTree {
+    | ---------------- methods in this implementation
+...
+ 58 |     pub fn depth(&self) -> usize {
+    |            ^^^^^
+...
+110 |     pub fn fold_path(&self, leaf: F, path: &[(F, bool)]) -> F {
+    |            ^^^^^^^^^
+
+warning: methods `fold_path` and `depth` are never used
+   --> src\bin\r6_5_f\comparator.rs:114:12
+    |
+ 76 | impl IndexedTree {
+    | ---------------- methods in this implementation
+...
+114 |     pub fn fold_path(&self, leaf: F, path: &[(F, bool)]) -> F {
+    |            ^^^^^^^^^
+...
+127 |     pub fn depth(&self) -> usize {
+    |            ^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `out` is never read
+   --> src\bin\r6_5_f\comparator.rs:199:5
+    |
+192 | pub struct OuterConfig {
+    |            ----------- field in this struct
+...
+199 |     out: Column<Advice>,
+    |     ^^^
+    |
+    = note: `OuterConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: `r6f-halo2-state-transition` (bin "r6_5_j" test) generated 1 warning (run `cargo fix --bin "r6_5_j" -p r6f-halo2-state-transition --tests` to apply 1 suggestion)
+warning: `r6f-halo2-state-transition` (bin "r6_5_j1" test) generated 1 warning (run `cargo fix --bin "r6_5_j1" -p r6f-halo2-state-transition --tests` to apply 1 suggestion)
+warning: `r6f-halo2-state-transition` (bin "r6_5_j2" test) generated 1 warning
+warning: `r6f-halo2-state-transition` (bin "bench" test) generated 1 warning (run `cargo fix --bin "bench" -p r6f-halo2-state-transition --tests` to apply 1 suggestion)
+warning: `r6f-halo2-state-transition` (bin "r6_5_g" test) generated 14 warnings (run `cargo fix --bin "r6_5_g" -p r6f-halo2-state-transition --tests` to apply 10 suggestions)
+warning: `r6f-halo2-state-transition` (bin "r6_5_h" test) generated 23 warnings (run `cargo fix --bin "r6_5_h" -p r6f-halo2-state-transition --tests` to apply 10 suggestions)
+warning: `r6f-halo2-state-transition` (bin "r6_5_i" test) generated 20 warnings (run `cargo fix --bin "r6_5_i" -p r6f-halo2-state-transition --tests` to apply 10 suggestions)
+warning: `r6f-halo2-state-transition` (bin "r6_5_f" test) generated 2 warnings
+    Finished `release` profile [optimized] target(s) in 1.52s
+     Running unittests src\lib.rs (target\release\deps\r6f_halo2_state_transition-3506508905ce3edd.exe)
+
+running 13 tests
+test chain::tests::b3_1_t3_production_entry_has_no_injection_slot ... ok
+test chain::tests::b3_1_t6_u64_max_version_overflow ... ok
+test chain::tests::b3_r65b_root_only_break_rejected_by_verify_chain ... ok
+test chain::tests::b3_unit_empty_and_malformed_are_rejected ... ok
+test chain::tests::b3_unit_proof_check_is_never_skipped ... ok
+test chain::tests::b3_r65b_cq_is_not_a_checkpoint_field ... ok
+test chain::tests::b3_1_t5_ordinary_version_increment_ok ... ok
+test chain::tests::b3_t6_version_only_break_rejected_by_verify_chain ... ok
+test chain::tests::b3_unit_compare_checkpoints_is_field_specific ... ok
+test chain::tests::b3_1_t7_overflow_rejects_entire_chain_no_partial_checkpoint ... ok
+test chain::tests::b3_1_t4_internal_mock_path_retained ... ok
+test chain::tests::b3_unit_version_continuity_is_field_specific ... ok
+test chain::tests::b3_unit_field_to_u64_rejects_noncanonical ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 199 filtered out; finished in 0.00s
+
+     Running unittests src\bin\aasmt_proof_diag.rs (target\release\deps\aasmt_proof_diag-9602d3aecc156ea7.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\bench.rs (target\release\deps\bench-3feae97e7c9b286a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\bench_f12.rs (target\release\deps\bench_f12-7c5f12f63e07cf59.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\bench_full_key.rs (target\release\deps\bench_full_key-af681cd8f7117ba7.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\f12_chain.rs (target\release\deps\f12_chain-971021010742bf9b.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\f13_enum_attack.rs (target\release\deps\f13_enum_attack-c2b655247b392226.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\f14_enum_attack.rs (target\release\deps\f14_enum_attack-60c0d778ea96bfd0.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\r6_5_f\main.rs (target\release\deps\r6_5_f-7e1d2a57944fac78.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 13 filtered out; finished in 0.00s
+
+     Running unittests src\bin\r6_5_g\main.rs (target\release\deps\r6_5_g-49c23f4713df1825.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 31 filtered out; finished in 0.00s
+
+     Running unittests src\bin\r6_5_h\main.rs (target\release\deps\r6_5_h-939b22e031c67aca.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+     Running unittests src\bin\r6_5_i\main.rs (target\release\deps\r6_5_i-70d0042b9c5ce617.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+     Running unittests src\bin\r6_5_j\main.rs (target\release\deps\r6_5_j-c428561669a8e21a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\r6_5_j1\main.rs (target\release\deps\r6_5_j1-afe740ad3b4ac033.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\r6_5_j2\main.rs (target\release\deps\r6_5_j2-35f4490f2dd31a53.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\r6_5_j3\main.rs (target\release\deps\r6_5_j3-ec8c00726fbe4de0.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\r6_5_j4\main.rs (target\release\deps\r6_5_j4-7437ac3dd8f79f12.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\r6_5_k1\main.rs (target\release\deps\r6_5_k1-c0158c2b276ce9d6.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\r6_5_k2_generate\main.rs (target\release\deps\r6_5_k2_generate-c9310169bd5c3752.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\bin\r6_5_k2_verify\main.rs (target\release\deps\r6_5_k2_verify-23bde3f7129175fd.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+EXIT_CODE=0

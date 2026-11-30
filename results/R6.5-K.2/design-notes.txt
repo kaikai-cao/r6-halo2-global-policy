@@ -1,0 +1,43 @@
+R6.5-K.2 minimal design notes (written before implementation)
+
+Verified APIs (from source, not guessed):
+- chain::verify_chain(params, vk, anchor, &[SingleStepProof]) -> Result<ChainCheckpoint, ChainError>
+  is the single PUBLIC entry point; StepVerifier / Halo2StepVerifier are crate-private.
+- SingleStepProof { proof: Vec<u8>, instance: Vec<F>, label: String }; ChainAnchor = ChainCheckpoint
+  { global_root: F, global_version: u64 }.
+- ff 0.14 PrimeField: F::to_repr() -> [u8;32] canonical little-endian;
+  F::from_repr([u8;32]) -> CtOption<F> (project precedent: full_circuit.rs:1855).
+- AasmtWitness::instance(inner_old_h, inner_new_h) -> Vec<F> length 7 (aasmt_circuit.rs:187).
+- f12::aasmt_outer_tree_of_v2(&Oracle) -> SparseMerkleTree; .root() is F (chain.rs K.1 driver).
+- J.3 made AasmtCircuit::without_witnesses() layout-complete; pinned VK is byte-identical to
+  filled synthesis, so Process B can derive a witnessless circuit from witness=None alone
+  (no build_aasmt_witness / Oracle in Process B).
+
+Instance file format (strict, versioned):
+  bytes 0..8   magic "R6K2INS1"
+  bytes 8..12  version u32 LE = 1
+  bytes 12..16 count u32 LE = 7
+  bytes 16..240 seven 32-byte canonical LE field reprs
+  total exactly 240 bytes; reject wrong magic/version/count/length/non-canonical repr.
+
+Anchor file format (strict, versioned):
+  bytes 0..8   magic "R6K2ANC1"
+  bytes 8..12  version u32 LE = 1
+  bytes 12..44 global root 32-byte canonical LE repr
+  bytes 44..52 global version u64 LE (must be 0)
+  total exactly 52 bytes.
+
+Proof files: raw proof bytes, no text conversion (expected 16,512 bytes at K=18).
+
+Process separation:
+- Process A (r6_5_k2_generate): new OS randomness for seed blinding (UNCHANGED production
+  fresh_blinding), witnessless keygen_vk x1 + keygen_pk x1, one &pk, T0/T1 real proofs;
+  writes instance bytes INSIDE the create_proof function from the same &[F] slice passed to
+  create_proof (not reconstructed afterwards), plus anchor and proofs.
+- Process B (r6_5_k2_verify): separate cargo run invocation after A has fully exited; reads
+  all artifacts from disk, validates format/canonical encoding/hash preflight, rebuilds
+  witnessless VK once (NO keygen_pk, NO create_proof, NO Oracle, NO witness builder),
+  calls public verify_chain(T0,T1) then [T0,T0] replay control.
+
+External Python computes all file-body SHA256 (hash-verification.txt); drivers only compare
+against the external manifest, never claim in-process hash computation.

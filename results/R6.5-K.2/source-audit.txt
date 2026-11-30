@@ -1,0 +1,123 @@
+R6.5-K.2 driver source audit
+NOTE=static source inspection, not runtime evidence
+
+=== GENERATE src/bin/r6_5_k2_generate/main.rs lines=720 ===
+--- keygen_vk (5) ---
+21: plonk::{create_proof, keygen_pk, keygen_vk, Circuit},
+657: let (vk, vk_ms, vk_peak, vk_samples) = sampler.stage("KEYGEN", "keygen_vk", || {
+659: keygen_vk(&params, &keygen_circuit)
+660: .unwrap_or_else(|e| panic!("witnessless keygen_vk failed; no fallback: {e}"))
+663: "KEYGEN_RESULT,mode=WITNESSLESS,keygen_vk=1,elapsed_ms={vk_ms},peak_private_mb={vk_peak:.3},samples={vk_samples}"
+--- keygen_pk (5) ---
+21: plonk::{create_proof, keygen_pk, keygen_vk, Circuit},
+665: let (pk, pk_ms, pk_peak, pk_samples) = sampler.stage("KEYGEN", "keygen_pk", || {
+667: keygen_pk(&params, vk, &keygen_circuit)
+668: .unwrap_or_else(|e| panic!("witnessless keygen_pk failed; no fallback: {e}"))
+671: "KEYGEN_RESULT,mode=WITNESSLESS,keygen_pk=1,elapsed_ms={pk_ms},peak_private_mb={pk_peak:.3},samples={pk_samples}"
+--- create_proof (7) ---
+2: //! 7-item public instances used by create_proof, together with the trusted
+8: //! at the SAME call site that passes it to create_proof, from the same &[F]
+21: plonk::{create_proof, keygen_pk, keygen_vk, Circuit},
+372: /// Called at the same site that passes this slice to create_proof.
+494: let (proof, _, peak_mb, _) = sampler.stage(label, "create_proof", || {
+495: // Persist the exact slice used by create_proof, at the same call site.
+503: match create_proof(
+--- verify_chain (0) ---
+--- verify_proof (0) ---
+--- MockProver (0) ---
+--- without_witnesses (1) ---
+648: let keygen_circuit = filled_t0.without_witnesses();
+--- build_aasmt_witness (3) ---
+29: aasmt_tree_of, build_aasmt_witness, AasmtCircuit, AasmtWitness,
+449: let w = build_aasmt_witness(before, after, event)
+450: .unwrap_or_else(|e| panic!("production build_aasmt_witness: {}", e.reason));
+--- Oracle (7) ---
+5: //! This driver does NOT modify production code. It uses the real Oracle API,
+32: use r6f_halo2_state_transition::model::{EventKind, Oracle, RegistryEvent, ACTION_EXPORT};
+411: fn sealed_genesis(n: usize) -> Oracle {
+412: let mut oracle = Oracle::new();
+437: fn apply_register(oracle: &Oracle, event: &RegistryEvent) -> Oracle {
+445: before: &Oracle,
+446: after: &Oracle,
+--- fresh_blinding (0) ---
+--- persist_instance (2) ---
+373: fn persist_instance(path: &str, inst: &[F]) {
+496: persist_instance(&inst_path, inst);
+--- parse_instance (0) ---
+--- ContinuityMismatch (0) ---
+--- verify_chain_internal (0) ---
+--- from_repr (0) ---
+--- to_repr (2) ---
+380: let repr = v.to_repr();
+397: bytes.extend_from_slice(root.to_repr().as_ref());
+--- seed_from_u64 (1) ---
+508: StdRng::seed_from_u64(seed),
+--- SysRng (0) ---
+
+=== VERIFY src/bin/r6_5_k2_verify/main.rs lines=643 ===
+--- keygen_vk (5) ---
+23: plonk::{keygen_vk, Circuit},
+560: let (vk, vk_ms, vk_peak, vk_samples) = sampler.stage("KEYGEN", "keygen_vk", || {
+562: keygen_vk(&params, &witnessless)
+563: .unwrap_or_else(|e| panic!("witnessless keygen_vk failed; no fallback: {e}"))
+567: "KEYGEN_RESULT,keygen_vk=1,keygen_pk=0,elapsed_ms={vk_ms},peak_private_mb={vk_peak:.3},samples={vk_samples}"
+--- keygen_pk (3) ---
+5: //! ONCE (NO keygen_pk, NO create_proof, NO Oracle, NO witness builder), then
+445: "RUN,R6.5-K.2-PROCESS_B,pid={pid},K={K},mode=INDEPENDENT_VERIFY,verify_entry=chain::verify_chain,keygen_pk=FORBIDDEN,create_proof=FORBIDDEN,oracle=FORBIDDEN,mock_verifier=NOT_USED"
+567: "KEYGEN_RESULT,keygen_vk=1,keygen_pk=0,elapsed_ms={vk_ms},peak_private_mb={vk_peak:.3},samples={vk_samples}"
+--- create_proof (5) ---
+5: //! ONCE (NO keygen_pk, NO create_proof, NO Oracle, NO witness builder), then
+445: "RUN,R6.5-K.2-PROCESS_B,pid={pid},K={K},mode=INDEPENDENT_VERIFY,verify_entry=chain::verify_chain,keygen_pk=FORBIDDEN,create_proof=FORBIDDEN,oracle=FORBIDDEN,mock_verifier=NOT_USED"
+559: flush_line("KEYGEN_PLAN,vk_calls=1,pk_calls=0,create_proof_calls=0,keygen_mode=WITNESSLESS");
+595: "RESULT,decision=NO-GO-K.2,honest_chain=false,negative_control=NOT_RUN,pid={pid},vk_calls=1,pk_calls=0,create_proof_calls=0"
+640: "RESULT,decision={decision},pid={pid},honest_chain=true,negative_control={negative_ok},vk_calls=1,pk_calls=0,create_proof_calls=0,verify_chain_calls={chain_calls},verify_steps=4,anchor=DISK_PERSISTED_GENESIS,proof_source=DISK_BYTES,instance_source=DISK_PERSISTED"
+--- verify_chain (13) ---
+6: //! calls the PUBLIC production entry point chain::verify_chain() for the honest
+30: verify_chain, ChainAnchor, ChainCheckpoint, ChainError, SingleStepProof,
+445: "RUN,R6.5-K.2-PROCESS_B,pid={pid},K={K},mode=INDEPENDENT_VERIFY,verify_entry=chain::verify_chain,keygen_pk=FORBIDDEN,create_proof=FORBIDDEN,oracle=FORBIDDEN,mock_verifier=NOT_USED"
+583: flush_line("CHAIN_PLAN,steps=T0,T1,proof_source=DISK_BYTES,instance_source=DISK_PERSISTED,verify_entry=chain::verify_chain,mock_verifier=NOT_USED");
+586: sampler.stage("CHAIN", "verify_chain_honest", || {
+588: verify_chain(&params, &vk, &anchor, &honest_steps)
+593: flush_line(&format!("CHAIN_HONEST,verify_chain=false,error={e:?}"));
+610: "CHAIN_HONEST,verify_chain=true,steps=2,final_root={:?},final_gv={},expected_root={:?},expected_gv=2,elapsed_ms={honest_ms},peak_private_mb={honest_peak:.3},samples={honest_samples}",
+619: sampler.stage("CHAIN", "verify_chain_replay_control", || {
+621: verify_chain(&params, &vk, &anchor, &replay_steps)
+632: "NEGATIVE_RESULT,verify_chain_rejected={},error={:?},elapsed_ms={negative_ms},peak_private_mb={negative_peak:.3},samples={negative_samples}",
+637: assert_eq!(chain_calls, 2, "exactly two verify_chain calls expected");
+640: "RESULT,decision={decision},pid={pid},honest_chain=true,negative_control={negative_ok},vk_calls=1,pk_calls=0,create_proof_calls=0,verify_chain_calls={chain_calls},verify_steps=4,anchor=DISK_PERSISTED_GENESIS,proof_source=DISK_BYTES,instance_source=DISK_PERSISTED"
+--- verify_proof (0) ---
+--- MockProver (0) ---
+--- without_witnesses (1) ---
+552: let witnessless = AasmtCircuit { witness: None }.without_witnesses();
+--- build_aasmt_witness (0) ---
+--- Oracle (3) ---
+5: //! ONCE (NO keygen_pk, NO create_proof, NO Oracle, NO witness builder), then
+498: // Load ALL verification inputs from disk. No Oracle, no witness builder.
+551: // Rebuild a witnessless circuit WITHOUT any witness or Oracle object.
+--- fresh_blinding (0) ---
+--- persist_instance (0) ---
+--- parse_instance (3) ---
+368: fn parse_instance(path: &str) -> Vec<F> {
+501: let inst0 = parse_instance(&format!("{OUT}/t0-instance.bin"));
+502: let inst1 = parse_instance(&format!("{OUT}/t1-instance.bin"));
+--- ContinuityMismatch (2) ---
+623: flush_line("NEGATIVE_SETUP,sequence=T0,T0,proof_bytes_unmodified=true,instances_unmodified=true,expected=ContinuityMismatch{index:1,field:\"root\"}");
+626: Err(ChainError::ContinuityMismatch {
+--- verify_chain_internal (0) ---
+--- from_repr (2) ---
+384: let opt = F::from_repr(arr);
+416: let opt = F::from_repr(root_arr);
+--- to_repr (2) ---
+392: v.to_repr().as_ref(),
+419: assert_eq!(root.to_repr().as_ref(), root_arr, "anchor root round trip");
+--- seed_from_u64 (0) ---
+--- SysRng (0) ---
+
+SUMMARY
+GENERATE: keygen_vk call sites=1, keygen_pk=1, create_proof=1 (in prove_and_persist called for T0+T1); one shared pk object.
+GENERATE: persist_instance is called INSIDE the create_proof stage closure on the same inst slice passed to create_proof.
+GENERATE: Oracle/builder used ONLY for scenario construction (Process A is allowed to build witnesses).
+VERIFY: keygen_vk=1, keygen_pk=0, create_proof=0, verify_proof=0 direct, verify_chain=2 (honest+replay).
+VERIFY: no Oracle, no build_aasmt_witness, no aasmt_tree_of; all proof/instance/anchor bytes read from disk.
+VERIFY: F::from_repr + to_repr round-trip enforces canonical encoding; magic/version/count/length enforced.
+Both drivers: resource readings mandatory (no default pass), hard stop 38 GB / 0.25 GB sustained.

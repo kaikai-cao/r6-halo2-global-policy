@@ -1,0 +1,2 @@
+# cargo fmt -- --check
+EXIT_CODE=0

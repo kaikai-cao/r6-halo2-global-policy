@@ -1,0 +1,12 @@
+scheme,stage,elapsed_ms,peak_ws_mb,peak_private_mb,samples,avail_commit_gb_end,gate_private_limit_mb,gate_avail_commit_gb,gate_pass
+SHARED,params_load,5177,44.809,34.172,101,28.371,,,,
+SCENARIO,sealed_genesis,420,44.863,34.672,8,28.374,,,,
+T0,scenario_witness,1961,45.199,34.891,38,28.425,,,,
+T1,scenario_witness,2158,45.293,34.891,42,28.444,,,,
+GATE,pre_keygen,0,45.297,34.891,1,28.450,8000.0,12.00,true
+KEYGEN,keygen_vk,254787,1917.480,1910.664,4984,28.516,,,,
+KEYGEN,keygen_pk,197723,10767.824,10778.164,3863,20.100,,,,
+GATE,after_keygen_before_t0,0,9279.660,9287.004,1,20.100,12000.0,12.00,true
+T0,create_proof,641696,19730.289,34433.305,12606,20.468,,,,
+GATE,after_t0_before_t1,0,924.270,9287.746,1,20.526,12000.0,12.00,true
+T1,create_proof,640820,22824.738,34457.832,12580,20.746,,,,

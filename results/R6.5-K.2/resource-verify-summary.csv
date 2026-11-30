@@ -1,0 +1,6 @@
+scheme,stage,elapsed_ms,peak_ws_mb,peak_private_mb,samples,avail_commit_gb_end,gate_private_limit_mb,gate_avail_commit_gb,gate_pass
+SHARED,params_load,5210,44.270,42.223,102,29.210,,,,
+GATE,pre_keygen,0,44.273,34.207,1,29.210,8000.0,12.00,true
+KEYGEN,keygen_vk,258987,1916.512,1910.793,5064,29.379,,,,
+CHAIN,verify_chain_honest,5881,93.070,83.391,115,29.381,,,,
+CHAIN,verify_chain_replay_control,5967,93.324,84.191,117,29.433,,,,

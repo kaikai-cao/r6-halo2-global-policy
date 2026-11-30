@@ -1,0 +1,69 @@
+SOURCE_AUDIT,R6.5-K.4 — Replay & Rollback Boundary
+AUDIT_SCOPE=src/**/*.rs plus Cargo.toml; all call sites of verify_chain and all checkpoint/anchor/storage/CAS/transaction/lock patterns
+BASELINE_COMMIT=9c22a6b49b2131fad2586681125a7db9040150fe
+FROZEN_MAIN=022ef5e1e7325fbf68756c4740b0cd8c8208bc40
+
+--- VERIFY_CHAIN CALL SITES (Grep "verify_chain" in all .rs) ---
+src/chain.rs:249:pub fn verify_chain(...) — production public entry definition
+src/chain.rs:256:verify_chain_internal(&verifier, anchor, proofs) — internal delegation
+src/chain.rs:646:verify_chain(&params, pk.get_vk(), anchor, proofs) — #[cfg(test)] real-chain integration test
+src/bin/r6_5_k1/main.rs:602,636 — experimental driver calls (honest + continuity negative control)
+src/bin/r6_5_k2_verify/main.rs:588,621 — experimental driver calls (honest + replay control)
+src/bin/r6_5_k3_adversarial/main.rs:464 — experimental adversarial driver call
+src/bin/r6_5_k31_n6_n7/main.rs:459 — experimental completion driver call
+NO_PRODUCTION_CALLER_FOUND_IN_REPOSITORY
+
+--- A-G QUESTIONS ---
+A_READ_PERSISTED_LATEST_CHECKPOINT=NOT_FOUND
+A_EVIDENCE=src/chain.rs:249-256 takes anchor:&ChainAnchor from caller; src/chain.rs:201 `let mut current = anchor.clone();` is the only initialization. No file/DB/KV read in chain.rs.
+
+B_WRITE_PERSISTED_STATE_AFTER_SUCCESS=NOT_FOUND
+B_EVIDENCE=src/chain.rs:238 `Ok(current)` only returns the local checkpoint to the caller. Grep of chain.rs finds no File/OpenOptions/DB/write_all/save/persist. Cargo.toml has no rusqlite/sled/rocksdb/redb or equivalent dependency.
+
+C_CROSS_CALL_SHARED_STATE=NOT_FOUND
+C_EVIDENCE=src/chain.rs has no `static`, `static mut`, `thread_local!`, `OnceLock`, `OnceCell`, or global checkpoint variable (Grep result). `current` is a local variable per call. `Mutex`/`AtomicBool` hits elsewhere are resource-sampling machinery in experimental binaries, not verifier checkpoint state.
+
+D_EXTERNAL_STATE_IN_CALL=DATABASE_NOT_FOUND|FILE_NOT_FOUND|KV_NOT_FOUND
+D_EVIDENCE=verify_chain reads only its four arguments (params, vk, anchor, proofs). K.2 proof/instance/anchor files are read by EXPERIMENTAL DRIVERS before calling verify_chain, not by the verifier itself.
+
+E_CAS_TRANSACTION_LOCK=NOT_FOUND
+E_EVIDENCE=No `compare_exchange`, `compare_and_swap`, `fetch_update`, `AtomicU64`, transaction BEGIN/COMMIT, or checkpoint lock in src/chain.rs or any production module. `compare_checkpoints()` at src/chain.rs:177-188 is a pure two-field equality check; it does not mutate state.
+
+F_CALLER_COMPARES_AND_UPDATES_CHECKPOINT=NOT_FOUND_IN_REPOSITORY
+F_EVIDENCE=All in-repo call sites are listed above; none persist a returned ChainCheckpoint. Experimental drivers log the returned checkpoint only. NO_PRODUCTION_CALLER_FOUND_IN_REPOSITORY.
+
+G_PATH_ALLOWING_OLD_CHECKPOINT_TO_OVERWRITE_NEW=NOT_FOUND_IN_REPOSITORY_BUT_API_PERMITS_EXTERNAL_MISHANDLING
+G_EVIDENCE=There is no in-repo production state owner that could overwrite a newer checkpoint. However, because the anchor is caller-supplied and verify_chain does not consult a trusted current checkpoint, an external caller could submit an older valid chain against an older anchor and then externally record the stale returned checkpoint. This is an API boundary limitation, not an observed in-repo overwrite path.
+
+--- E3 PERSISTENT CHECKPOINT CAPABILITY MATRIX ---
+1_OBTAIN_TRUSTED_CURRENT_CHECKPOINT=NOT_FOUND
+1_EVIDENCE=No function reads a latest checkpoint; caller supplies `anchor` (src/chain.rs:249).
+
+2_VERIFY_NEW_CHAIN=IMPLEMENTED_AND_VERIFIED
+2_EVIDENCE=src/chain.rs:193-238: real verify_proof via Halo2StepVerifier (132-138), layout guard (204-209), proof check (211-213), root/GV continuity (215-223), strict +1 version with checked_add (227-233). Verified by K.2 and K.3 evidence.
+
+3_COMPARE_CHAIN_START_WITH_TRUSTED_CURRENT=PARTIALLY_IMPLEMENTED
+3_EVIDENCE=First-step old checkpoint is compared to the supplied anchor at src/chain.rs:217-220, but no trusted current checkpoint is retrieved; the anchor is external caller configuration.
+
+4_ALLOW_ONLY_STRICT_FORWARD_VERSION=PARTIALLY_IMPLEMENTED
+4_EVIDENCE=Within one chain, version must be old+1 and overflow is rejected (src/chain.rs:227-233). There is no cross-call floor against a persisted latest GV.
+
+5_ATOMIC_WRITE_NEW_CHECKPOINT=NOT_FOUND
+5_EVIDENCE=verify_chain returns a value; no write path exists.
+
+6_PREVENT_TWO_CONCURRENT_REQUESTS_FROM_SAME_OLD_CHECKPOINT=NOT_FOUND
+6_EVIDENCE=No CAS/lock/transaction around checkpoint update; no state owner exists in repo.
+
+7_READ_LATEST_STATE_AFTER_RESTART=NOT_FOUND
+7_EVIDENCE=No persistent state file/DB/KV is read by any verification path.
+
+8_PREVENT_OLD_BACKUP_OR_STATE_FROM_OVERWRITING_NEW=NOT_FOUND
+8_EVIDENCE=No monotonic persistent version marker or guarded update path exists.
+
+--- RELATED MODULE CHECK ---
+src/model.rs:246-253 `Oracle` is an in-memory HashMap/u64 simulator with `genesis_sealed`; it is used by witness generation, not by `verify_chain`. `persisted blinding` comments refer to secret state inside agent witnesses, not to verifier checkpoint storage.
+src/lib.rs:8-20 module list contains no storage/checkpoint module.
+Cargo.toml dependencies contain no database or KV store.
+
+--- SEARCH PATTERNS EXECUTED ---
+verify_chain|verify_chain_internal|ChainCheckpoint|ChainAnchor|checkpoint|global_version|compare_exchange|compare_and_swap|fetch_update|RwLock|Mutex<|AtomicU64|AtomicBool|rusqlite|sqlite|rocksdb|sled|redb|transaction|OpenOptions|File::create|write_all|persist|static|thread_local|OnceLock|OnceCell

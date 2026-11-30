@@ -1,0 +1,9 @@
+R6.5-K.4 PREFLIGHT RETRY NOTE
+FIRST_ATTEMPT_MODE=same
+FIRST_ATTEMPT_EXIT=99
+FIRST_ATTEMPT_RESULT=INCONCLUSIVE-K.4
+REASON=external artifact-hash-verification.txt missing K2_ALL_MATCH flag required by driver
+KEYGEN_VK_CALLS_BEFORE_RETRY=0
+VERIFY_CHAIN_CALLS_BEFORE_RETRY=0
+K2/K3/K31/PARAMS_FILES_MODIFIED=false
+CORRECTION=added K2_ALL_MATCH=True to external preflight file; no source or driver change

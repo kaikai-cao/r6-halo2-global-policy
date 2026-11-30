@@ -1,0 +1,4 @@
+MODE=same,PID=38548,CASE=E0,result=OK(root=0xa2f82959192e045c95be1617f879aa3c7383e3fd0d5a588a984a1fb1410aa21a,gv=2),verify_chain_calls=1,elapsed_ms=6029,peak_private_mb=83.805,samples=59,steps=T0>T1
+MODE=same,PID=38548,CASE=E1,result=OK(root=0xa2f82959192e045c95be1617f879aa3c7383e3fd0d5a588a984a1fb1410aa21a,gv=2),verify_chain_calls=2,elapsed_ms=6036,peak_private_mb=83.812,samples=60,steps=T0>T1
+MODE=process-a,PID=43236,CASE=E2,result=OK(root=0xa2f82959192e045c95be1617f879aa3c7383e3fd0d5a588a984a1fb1410aa21a,gv=2),verify_chain_calls=1,elapsed_ms=5926,peak_private_mb=83.328,samples=58,steps=T0>T1
+MODE=process-b,PID=26824,CASE=E2,result=OK(root=0xa2f82959192e045c95be1617f879aa3c7383e3fd0d5a588a984a1fb1410aa21a,gv=2),verify_chain_calls=1,elapsed_ms=6011,peak_private_mb=83.332,samples=60,steps=T0>T1

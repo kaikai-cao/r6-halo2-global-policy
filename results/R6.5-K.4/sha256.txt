@@ -1,0 +1,25 @@
+R6.5-K.4 SHA256 manifest
+COMPUTED_BY=EXTERNAL_PYTHON_SHA256
+SHA256_OF_SELF=EXCLUDED
+
+src/bin/r6_5_k4_replay_rollback/main.rs BYTES=26565 SHA256=c404583b94fc7a04493e73c5efa4d890ec86fba8eb93bdb71dfb8f54c7776ba9
+reports/R6.5-K.4-replay-rollback-boundary.md BYTES=10726 SHA256=a4cd590beda7343da6396eed9cb44a36adcff3aba88ebedb3c9e9063c2b2d592
+results/R6.5-K.4/artifact-hash-verification.txt BYTES=1662 SHA256=96bf4d37936bec799880a3132427898a036f83b4834b557136f65c3eb5d375b2
+results/R6.5-K.4/build-check.txt BYTES=6701 SHA256=430ff9d6d464de354ea3aebe791826fc55286b8c80e0a264f6ecbb257e1c80d4
+results/R6.5-K.4/case-results.txt BYTES=806 SHA256=51fdae9d7bc67429057e7792c0976cfbcdba9c23076412067a16195a99f045ab
+results/R6.5-K.4/checkpoint-process-a.txt BYTES=112 SHA256=9606ea22f08da8ebbb76c9178866269e3bdeae73acee08b817d0fbcfb3d18867
+results/R6.5-K.4/checkpoint-process-b.txt BYTES=112 SHA256=0bd42f35f11e21b89dc464d001ba8ab16c6e9f81b7fdb5beb5311a3617ce66ea
+results/R6.5-K.4/checkpoint-same.txt BYTES=110 SHA256=564d5b11768a7d094dcb57a0462df4ee9cf67585d71ecad854c8da9e49c8d35e
+results/R6.5-K.4/cross-process-check.txt BYTES=1022 SHA256=0e7bc2fa690104e4dca6e0f38812de0123f9bee23d08d693aa3d5856aed6ce0c
+results/R6.5-K.4/e0-e1-same-process.txt BYTES=10338 SHA256=bef15e472290758b9f3b10963b9c5b07eb3c9ede0bc85c8b96d9cfee029e806c
+results/R6.5-K.4/exit-code-a.txt BYTES=2 SHA256=9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa
+results/R6.5-K.4/exit-code-b.txt BYTES=2 SHA256=9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa
+results/R6.5-K.4/exit-code-same.txt BYTES=2 SHA256=9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa
+results/R6.5-K.4/exit-code.txt BYTES=85 SHA256=7fc2c1cbf73fce588fde03055d44015d7b2f5b2ce2c981094561fc0f132f36e6
+results/R6.5-K.4/format-check.txt BYTES=0 SHA256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+results/R6.5-K.4/preflight-retry-note.txt BYTES=408 SHA256=32a8164719753188c21310944f2155eba33453d4e0fd4d91b4d64077fe724e9e
+results/R6.5-K.4/preflight.txt BYTES=933 SHA256=42eb9932955e74dd4ba6169e68bf7aae83480bd9d1d88a7580a81c81f3929e87
+results/R6.5-K.4/process-a.txt BYTES=9918 SHA256=3255859e1c590071adcc3d8adb29635f2645c38a4f121df6b0b4c7ac0a23ea04
+results/R6.5-K.4/process-b.txt BYTES=9918 SHA256=de3c007cf484620f827545bca369b7f9f948ffa068625820f9ce8c89d4a84ba8
+results/R6.5-K.4/resource-summary.csv BYTES=1051 SHA256=5024e111f9be2f8b7647ce3ef278aa5f858b2cfb456a8059fee54d45a3f86d8b
+results/R6.5-K.4/source-audit.txt BYTES=5524 SHA256=b7517d573ec494a29f808b704b179c1d98c704d2c1708a1d7facdc8d59c23605

@@ -1,0 +1,14 @@
+mode,pid,scheme,stage,elapsed_ms,peak_ws_mb,peak_private_mb,samples,avail_commit_gb_end,gate_private_limit_mb,gate_avail_commit_gb,gate_pass
+same,38548,SHARED,params_load,5313,41.516,34.168,52,28.428,,,,
+same,38548,GATE,pre_keygen,0,41.523,34.168,1,28.428,8000.0,12.00,true
+same,38548,KEYGEN,keygen_vk,250822,1914.508,1910.645,2485,28.652,,,,
+same,38548,CHAIN,verify_chain_E0,6029,91.602,83.805,59,28.663,,,,
+same,38548,CHAIN,verify_chain_E1,6036,91.828,83.812,60,28.661,,,,
+process-a,43236,SHARED,params_load,5182,41.473,34.148,51,28.630,,,,
+process-a,43236,GATE,pre_keygen,0,41.500,34.148,1,28.630,8000.0,12.00,true
+process-a,43236,KEYGEN,keygen_vk,248187,1914.418,1910.742,2456,28.393,,,,
+process-a,43236,CHAIN,verify_chain_E2,5926,91.121,83.328,58,28.549,,,,
+process-b,26824,SHARED,params_load,5136,41.473,34.148,50,28.490,,,,
+process-b,26824,GATE,pre_keygen,0,41.500,34.148,1,28.490,8000.0,12.00,true
+process-b,26824,KEYGEN,keygen_vk,254830,1914.418,1910.742,2521,28.586,,,,
+process-b,26824,CHAIN,verify_chain_E2,6011,91.121,83.332,60,28.735,,,,

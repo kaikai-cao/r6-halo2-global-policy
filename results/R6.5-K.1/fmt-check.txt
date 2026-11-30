@@ -1,0 +1,2 @@
+# cargo fmt --manifest-path Cargo.toml -- --check
+EXIT_CODE=0

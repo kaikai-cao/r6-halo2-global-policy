@@ -1,0 +1,213 @@
+# cargo run --release --bin r6_5_k1
+warning: unused import: `PrimeField`
+  --> src\aasmt.rs:17:17
+   |
+17 | use ff::{Field, PrimeField};
+   |                 ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `Fixed` and `dev::MockProver`
+  --> src\agg_circuit.rs:15:5
+   |
+15 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+16 |     plonk::{
+17 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: unused import: `ACTION_DELETE`
+  --> src\agg_circuit.rs:24:20
+   |
+24 | use crate::model::{ACTION_DELETE, ACTION_EXPORT, BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED};
+   |                    ^^^^^^^^^^^^^
+
+warning: unused import: `reg_event`
+  --> src\f12.rs:24:5
+   |
+24 |     reg_event, AgentState, Aggregate, EventKind, ModelError, Oracle, RegistryEvent, ACTION_EXPORT,
+   |     ^^^^^^^^^
+
+warning: unused import: `dev::MockProver`
+  --> src\full_circuit.rs:28:5
+   |
+28 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+
+warning: unused import: `field_to_hex`
+  --> src\full_circuit.rs:37:60
+   |
+37 | use crate::field::{d_aggregate, d_event, d_node, d_record, field_to_hex, poseidon};
+   |                                                            ^^^^^^^^^^^^
+
+warning: unused import: `dev::MockProver`
+  --> src\path_circuit.rs:19:5
+   |
+19 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+
+warning: unused import: `crate::smt::SparseMerkleTree`
+  --> src\path_circuit.rs:29:5
+   |
+29 | use crate::smt::SparseMerkleTree;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `Fixed` and `dev::MockProver`
+  --> src\transition_circuit.rs:27:5
+   |
+27 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+28 |     plonk::{
+29 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: unused import: `ACTION_EXPORT`
+  --> src\transition_circuit.rs:38:44
+   |
+38 |     Aggregate, GrantRecord, RegistryEvent, ACTION_EXPORT, BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED,
+   |                                            ^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+    --> src\aasmt_circuit.rs:1050:17
+     |
+1050 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src\aasmt_circuit.rs:1064:17
+     |
+1064 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+
+warning: unused variable: `g`
+    --> src\aasmt_circuit.rs:1064:17
+     |
+1064 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `g`
+    --> src\aasmt_circuit.rs:1050:17
+     |
+1050 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `old_hash`
+    --> src\aasmt_circuit.rs:1375:13
+     |
+1375 |             old_hash,
+     |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_old_hash`
+
+warning: fields `wn` and `input` are never read
+   --> src\aasmt_circuit.rs:250:5
+    |
+218 | pub struct AasmtConfig {
+    |            ----------- fields in this struct
+...
+250 |     wn: [Column<Advice>; 3],
+    |     ^^
+251 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `AasmtConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `witness_register` is never used
+   --> src\agg_circuit.rs:321:4
+    |
+321 | fn witness_register(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `instance_of` is never used
+   --> src\agg_circuit.rs:350:4
+    |
+350 | fn instance_of(w: &AggWitness) -> Vec<Vec<F>> {
+    |    ^^^^^^^^^^^
+
+warning: fields `root_cell`, `input`, and `const_col` are never read
+   --> src\full_circuit.rs:287:5
+    |
+254 | pub struct FullConfig {
+    |            ---------- fields in this struct
+...
+287 |     root_cell: Column<Advice>,
+    |     ^^^^^^^^^
+288 |     input: Column<Advice>,
+    |     ^^^^^
+289 |     const_col: Column<Fixed>,
+    |     ^^^^^^^^^
+    |
+    = note: `FullConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: constant `PALLAS_P_LE` is never used
+  --> src\full_key_circuit.rs:49:7
+   |
+49 | const PALLAS_P_LE: [u8; 32] = [
+   |       ^^^^^^^^^^^
+
+warning: field `input` is never read
+   --> src\full_key_circuit.rs:230:5
+    |
+198 | pub struct FullKeyConfig {
+    |            ------------- field in this struct
+...
+230 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `FullKeyConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: function `node_hash` is never used
+  --> src\path_circuit.rs:33:4
+   |
+33 | fn node_hash(left: F, right: F) -> F {
+   |    ^^^^^^^^^
+
+warning: field `input` is never read
+   --> src\transition_circuit.rs:258:5
+    |
+235 | pub struct StepConfig {
+    |            ---------- field in this struct
+...
+258 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `StepConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: `r6f-halo2-state-transition` (lib) generated 23 warnings (run `cargo fix --lib -p r6f-halo2-state-transition` to apply 15 suggestions)
+   Compiling r6f-halo2-state-transition v0.1.0 (D:\Research\r6-halo2-global-policy)
+    Finished `release` profile [optimized] target(s) in 3.11s
+     Running `target\release\r6_5_k1.exe`
+RUN,R6.5-K.1,pid=25728,K=18,N=8,mode=REAL_J4_PROOFS,verify_chain=PUBLIC_ENTRY,keygen_pk=FORBIDDEN,create_proof=FORBIDDEN
+SYSTEM_MEM,load_pct=39,total_phys_gb=31.69,avail_phys_gb=19.19,total_commit_gb=50.91,avail_commit_gb=29.58
+PREFLIGHT,source=EXTERNAL_PYTHON_SHA256,params=T0_PROOF=T1_PROOF=MATCH,computed_in_process=false
+PROOF_REUSE,path_t0=results/R6.5-J.4/t0-witnessless-keygen-proof.bin,path_t1=results/R6.5-J.4/t1-witnessless-keygen-proof.bin,bytes_t0=16512,bytes_t1=16512,regenerated=false,overwritten=false
+STAGE_BEGIN,scheme=SCENARIO,stage=sealed_genesis,ts_ms=1795997277249
+STAGE_END,scheme=SCENARIO,stage=sealed_genesis,elapsed_ms=190,peak_ws_mb=9.898,peak_private_mb=2.160,samples=3,avail_commit_gb_end=29.589
+STAGE_BEGIN,scheme=SCENARIO,stage=witness_t0,ts_ms=1795997277439
+STAGE_END,scheme=SCENARIO,stage=witness_t0,elapsed_ms=895,peak_ws_mb=10.359,peak_private_mb=2.500,samples=18,avail_commit_gb_end=29.613
+STAGE_BEGIN,scheme=SCENARIO,stage=witness_t1,ts_ms=1795997278335
+STAGE_END,scheme=SCENARIO,stage=witness_t1,elapsed_ms=987,peak_ws_mb=10.457,peak_private_mb=2.598,samples=20,avail_commit_gb_end=29.610
+INSTANCE_CONTINUANCE,instances_t0=7,instances_t1=7,root_continuous=true,gv_continuous=true,gv=0->1->2
+GENESIS_ANCHOR,source=INDEPENDENT_REBUILT_ORACLE,fn=aasmt_outer_tree_of_v2,root=0x25439f5e222f52db7f66cb16eb078d7187a08685ece19e4fc7bae84fa49636f8,gv=0,not_taken_from_instances=true,matches_inst0_old=true
+STAGE_BEGIN,scheme=SHARED,stage=params_load,ts_ms=1795997279528
+STAGE_END,scheme=SHARED,stage=params_load,elapsed_ms=2304,peak_ws_mb=42.562,peak_private_mb=34.680,samples=46,avail_commit_gb_end=29.594
+PARAMS,cache=hit,regenerated=false,source=results/R6.5-I/params-k18.bin
+RESOURCE_GATE,label=pre_keygen,private_mb=34.680,avail_commit_gb=29.594,limit_private_mb=8000.0,limit_avail_commit_gb=12.00,pass=true
+WITNESSLESS_KEYGEN_CIRCUIT,derived_from=filled_t0_clone,witness_is_none=true,original_witness_not_retained=true
+KEYGEN_PLAN,vk_calls=1,pk_calls=0,keygen_mode=WITNESSLESS,create_proof_calls=0
+STAGE_BEGIN,scheme=KEYGEN,stage=keygen_vk,ts_ms=1795997281832
+STAGE_END,scheme=KEYGEN,stage=keygen_vk,elapsed_ms=141393,peak_ws_mb=1915.168,peak_private_mb=1910.582,samples=2807,avail_commit_gb_end=29.722
+KEYGEN_RESULT,keygen_vk=1,keygen_pk=0,elapsed_ms=141393,peak_private_mb=1910.582,samples=2807
+CHAIN_PLAN,steps=T0,T1,proof_source=J4_FILES,verify_entry=chain::verify_chain,mock_verifier=NOT_USED
+STAGE_BEGIN,scheme=CHAIN,stage=verify_chain_honest,ts_ms=1795997423226
+STAGE_END,scheme=CHAIN,stage=verify_chain_honest,elapsed_ms=1570,peak_ws_mb=92.008,peak_private_mb=83.668,samples=31,avail_commit_gb_end=29.718
+CHAIN_HONEST,verify_chain=false,error=InvalidProof { index: 0 }
+RESULT,decision=NO-GO-K.1,honest_chain=false,negative_control=NOT_RUN,vk_calls=1,pk_calls=0,create_proof_calls=0
+EXIT_CODE=0

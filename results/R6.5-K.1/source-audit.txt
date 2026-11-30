@@ -1,0 +1,56 @@
+R6.5-K.1 driver source audit
+FILE=src/bin/r6_5_k1/main.rs
+LINES=660
+
+--- keygen_vk (6 lines) ---
+25: plonk::{keygen_vk, Circuit},
+573: let (vk, vk_ms, vk_peak_mb, vk_samples) = sampler.stage("KEYGEN", "keygen_vk", || {
+575: keygen_vk(&params, &keygen_circuit)
+576: .unwrap_or_else(|e| panic!("witnessless keygen_vk failed; no fallback: {e}"))
+579: assert_eq!(vk_calls, 1, "keygen_vk must be called exactly once");
+581: "KEYGEN_RESULT,keygen_vk=1,keygen_pk=0,elapsed_ms={vk_ms},peak_private_mb={vk_peak_mb:.3},samples={vk_samples}"
+--- keygen_pk (2 lines) ---
+442: "RUN,R6.5-K.1,pid={},K={},N={},mode=REAL_J4_PROOFS,verify_chain=PUBLIC_ENTRY,keygen_pk=FORBIDDEN,create_proof=FORBIDDEN",
+581: "KEYGEN_RESULT,keygen_vk=1,keygen_pk=0,elapsed_ms={vk_ms},peak_private_mb={vk_peak_mb:.3},samples={vk_samples}"
+--- create_proof (4 lines) ---
+442: "RUN,R6.5-K.1,pid={},K={},N={},mode=REAL_J4_PROOFS,verify_chain=PUBLIC_ENTRY,keygen_pk=FORBIDDEN,create_proof=FORBIDDEN",
+572: flush_line("KEYGEN_PLAN,vk_calls=1,pk_calls=0,keygen_mode=WITNESSLESS,create_proof_calls=0");
+610: "RESULT,decision={result},honest_chain=false,negative_control=NOT_RUN,vk_calls={vk_calls},pk_calls=0,create_proof_calls=0"
+657: "RESULT,decision={decision},honest_chain=true,negative_control={negative_ok},vk_calls={vk_calls},pk_calls=0,create_proof_calls=0,verify_chain_calls={chain_calls},verify_steps=4,anchor=INDEPENDENT_GENESIS,proof_source=J4_ORIGINAL_FILES"
+--- verify_proof (0 lines) ---
+--- MockProver (0 lines) ---
+--- without_witnesses (2 lines) ---
+7: //! verifier key from `AasmtCircuit::without_witnesses()` exactly once, then
+564: let keygen_circuit = filled_t0.without_witnesses();
+--- verify_chain (15 lines) ---
+2: //! `chain::verify_chain()` entry point.
+8: //! calls the public `verify_chain()` for the honest chain and for a `[T0,T0]`
+12: //! `verify_chain()` verifies each proof and checks `(global_root, GV)`
+34: verify_chain, ChainAnchor, ChainCheckpoint, ChainError, SingleStepProof,
+442: "RUN,R6.5-K.1,pid={},K={},N={},mode=REAL_J4_PROOFS,verify_chain=PUBLIC_ENTRY,keygen_pk=FORBIDDEN,create_proof=FORBIDDEN",
+597: flush_line("CHAIN_PLAN,steps=T0,T1,proof_source=J4_FILES,verify_entry=chain::verify_chain,mock_verifier=NOT_USED");
+600: sampler.stage("CHAIN", "verify_chain_honest", || {
+602: verify_chain(&params, &vk, &anchor, &honest_steps)
+607: flush_line(&format!("CHAIN_HONEST,verify_chain=false,error={e:?}"));
+625: "CHAIN_HONEST,verify_chain=true,steps=2,final_root={:?},final_gv={},expected_root={:?},expected_gv=2,elapsed_ms={honest_ms},peak_private_mb={honest_peak_mb:.3},samples={honest_samples}",
+634: sampler.stage("CHAIN", "verify_chain_replay_control", || {
+636: verify_chain(&params, &vk, &anchor, &replay_steps)
+649: "NEGATIVE_RESULT,verify_chain_rejected={},error={:?},elapsed_ms={negative_ms},peak_private_mb={negative_peak_mb:.3},samples={negative_samples}",
+654: assert_eq!(chain_calls, 2, "exactly two verify_chain calls expected");
+657: "RESULT,decision={decision},honest_chain=true,negative_control={negative_ok},vk_calls={vk_calls},pk_calls=0,create_proof_calls=0,verify_chain_calls={chain_calls},verify_steps=4,anchor=INDEPENDENT_GENESIS,proof_source=J4_ORIGINAL_FILES"
+--- SingleStepProof (3 lines) ---
+34: verify_chain, ChainAnchor, ChainCheckpoint, ChainError, SingleStepProof,
+586: SingleStepProof {
+591: SingleStepProof {
+--- aasmt_outer_tree_of_v2 (3 lines) ---
+36: use r6f_halo2_state_transition::f12::{aasmt_outer_tree_of_v2, apply_event_v2};
+525: let genesis_root = aasmt_outer_tree_of_v2(&genesis).root();
+535: "GENESIS_ANCHOR,source=INDEPENDENT_REBUILT_ORACLE,fn=aasmt_outer_tree_of_v2,root={genesis_root:?},gv=0,not_taken_from_instances=true,matches_inst0_old={}",
+
+SUMMARY
+Formal keygen_vk call sites: 1 (KEYGEN stage, counter asserted == 1)
+keygen_pk call sites: 0
+create_proof call sites: 0
+verify_proof call sites: 0 (only public verify_chain)
+verify_chain call sites: 2 (honest + negative control; negative was NOT_RUN after honest gate failed)
+Production files modified: none (driver only)

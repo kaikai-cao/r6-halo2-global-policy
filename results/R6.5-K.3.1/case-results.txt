@@ -1,0 +1,3 @@
+CASE=P0, expected=OK(final_root=0x1aa20a41b11f4a988a585a0dfde383733caa79f81716be955c042e195929f8a2,final_gv=2), actual=OK(final_root=0x1aa20a41b11f4a988a585a0dfde383733caa79f81716be955c042e195929f8a2,final_gv=2), PASS, verify_chain_calls=1,elapsed_ms=5985,peak_private_mb=83.320,samples=60,steps=T0>T1
+CASE=N6, expected=ContinuityMismatch { index: 2, field: "root" }, actual=ContinuityMismatch { index: 2, field: "root" }, PASS, verify_chain_calls=2,elapsed_ms=9093,peak_private_mb=84.164,samples=89,steps=T0>T1>T1
+CASE=N7, expected=MalformedInstance { index: 0, len: 6 }, actual=MalformedInstance { index: 0, len: 6 }, PASS, verify_chain_calls=3,elapsed_ms=0,peak_private_mb=34.867,samples=0,steps=T0/instance_len6

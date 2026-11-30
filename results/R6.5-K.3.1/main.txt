@@ -1,0 +1,238 @@
+warning: unused import: `PrimeField`
+  --> src\aasmt.rs:17:17
+   |
+17 | use ff::{Field, PrimeField};
+   |                 ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `Fixed` and `dev::MockProver`
+  --> src\agg_circuit.rs:15:5
+   |
+15 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+16 |     plonk::{
+17 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: unused import: `ACTION_DELETE`
+  --> src\agg_circuit.rs:24:20
+   |
+24 | use crate::model::{ACTION_DELETE, ACTION_EXPORT, BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED};
+   |                    ^^^^^^^^^^^^^
+
+warning: unused import: `reg_event`
+  --> src\f12.rs:24:5
+   |
+24 |     reg_event, AgentState, Aggregate, EventKind, ModelError, Oracle, RegistryEvent, ACTION_EXPORT,
+   |     ^^^^^^^^^
+
+warning: unused import: `dev::MockProver`
+  --> src\full_circuit.rs:28:5
+   |
+28 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+
+warning: unused import: `field_to_hex`
+  --> src\full_circuit.rs:37:60
+   |
+37 | use crate::field::{d_aggregate, d_event, d_node, d_record, field_to_hex, poseidon};
+   |                                                            ^^^^^^^^^^^^
+
+warning: unused import: `dev::MockProver`
+  --> src\path_circuit.rs:19:5
+   |
+19 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+
+warning: unused import: `crate::smt::SparseMerkleTree`
+  --> src\path_circuit.rs:29:5
+   |
+29 | use crate::smt::SparseMerkleTree;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `Fixed` and `dev::MockProver`
+  --> src\transition_circuit.rs:27:5
+   |
+27 |     dev::MockProver,
+   |     ^^^^^^^^^^^^^^^
+28 |     plonk::{
+29 |         Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Fixed, Instance,
+   |                                                                                    ^^^^^
+
+warning: unused import: `ACTION_EXPORT`
+  --> src\transition_circuit.rs:38:44
+   |
+38 |     Aggregate, GrantRecord, RegistryEvent, ACTION_EXPORT, BUDGET_MAX, STATUS_ACTIVE, STATUS_REVOKED,
+   |                                            ^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+    --> src\aasmt_circuit.rs:1050:17
+     |
+1050 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+     |
+     = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src\aasmt_circuit.rs:1064:17
+     |
+1064 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ----^
+     |                 |
+     |                 help: remove this `mut`
+
+warning: unused variable: `g`
+    --> src\aasmt_circuit.rs:1064:17
+     |
+1064 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `g`
+    --> src\aasmt_circuit.rs:1050:17
+     |
+1050 |             let mut g = |c| meta.query_advice(c, Rotation::cur());
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_g`
+
+warning: unused variable: `old_hash`
+    --> src\aasmt_circuit.rs:1375:13
+     |
+1375 |             old_hash,
+     |             ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_old_hash`
+
+warning: fields `wn` and `input` are never read
+   --> src\aasmt_circuit.rs:250:5
+    |
+218 | pub struct AasmtConfig {
+    |            ----------- fields in this struct
+...
+250 |     wn: [Column<Advice>; 3],
+    |     ^^
+251 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `AasmtConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `witness_register` is never used
+   --> src\agg_circuit.rs:321:4
+    |
+321 | fn witness_register(
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `instance_of` is never used
+   --> src\agg_circuit.rs:350:4
+    |
+350 | fn instance_of(w: &AggWitness) -> Vec<Vec<F>> {
+    |    ^^^^^^^^^^^
+
+warning: fields `root_cell`, `input`, and `const_col` are never read
+   --> src\full_circuit.rs:287:5
+    |
+254 | pub struct FullConfig {
+    |            ---------- fields in this struct
+...
+287 |     root_cell: Column<Advice>,
+    |     ^^^^^^^^^
+288 |     input: Column<Advice>,
+    |     ^^^^^
+289 |     const_col: Column<Fixed>,
+    |     ^^^^^^^^^
+    |
+    = note: `FullConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: constant `PALLAS_P_LE` is never used
+  --> src\full_key_circuit.rs:49:7
+   |
+49 | const PALLAS_P_LE: [u8; 32] = [
+   |       ^^^^^^^^^^^
+
+warning: field `input` is never read
+   --> src\full_key_circuit.rs:230:5
+    |
+198 | pub struct FullKeyConfig {
+    |            ------------- field in this struct
+...
+230 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `FullKeyConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: function `node_hash` is never used
+  --> src\path_circuit.rs:33:4
+   |
+33 | fn node_hash(left: F, right: F) -> F {
+   |    ^^^^^^^^^
+
+warning: field `input` is never read
+   --> src\transition_circuit.rs:258:5
+    |
+235 | pub struct StepConfig {
+    |            ---------- field in this struct
+...
+258 |     input: Column<Advice>,
+    |     ^^^^^
+    |
+    = note: `StepConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: `r6f-halo2-state-transition` (lib) generated 23 warnings (run `cargo fix --lib -p r6f-halo2-state-transition` to apply 15 suggestions)
+   Compiling r6f-halo2-state-transition v0.1.0 (D:\Research\r6-halo2-global-policy)
+warning: unused import: `Field`
+  --> src\bin\r6_5_k31_n6_n7\main.rs:22:10
+   |
+22 | use ff::{Field, PrimeField};
+   |          ^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `hex` is never used
+  --> src\bin\r6_5_k31_n6_n7\main.rs:70:4
+   |
+70 | fn hex(bytes: &[u8]) -> String {
+   |    ^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `r6f-halo2-state-transition` (bin "r6_5_k31_n6_n7") generated 2 warnings (run `cargo fix --bin "r6_5_k31_n6_n7" -p r6f-halo2-state-transition` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 5.24s
+     Running `target\release\r6_5_k31_n6_n7.exe`
+RUN,R6.5-K.3.1,pid=35752,K=18,verify_entry=chain::verify_chain,keygen_pk=FORBIDDEN,create_proof=FORBIDDEN,verify_proof_direct=FORBIDDEN,oracle=FORBIDDEN,witness_builder=FORBIDDEN,mock_verifier=NOT_USED,k2_files=READ_ONLY,k3_files=READ_ONLY,cases=P0,N6,N7
+SYSTEM_MEM,load_pct=40,total_phys_gb=31.69,avail_phys_gb=18.74,total_commit_gb=50.91,avail_commit_gb=28.71
+PREFLIGHT,source=EXTERNAL_PYTHON_SHA256,params=K2=K3=MATCH,computed_in_process=false,k2_files_written=false,k3_files_written=false
+PROOF_PARSED,path=results/R6.5-K.2/t0-proof.bin,bytes=16512,raw=true
+PROOF_PARSED,path=results/R6.5-K.2/t1-proof.bin,bytes=16512,raw=true
+INSTANCE_PARSED,path=results/R6.5-K.2/t0-instance.bin,bytes=240,magic=R6K2INS1,version=1,count=7,canonical_roundtrip=true
+INSTANCE_PARSED,path=results/R6.5-K.2/t1-instance.bin,bytes=240,magic=R6K2INS1,version=1,count=7,canonical_roundtrip=true
+ANCHOR_PARSED,path=results/R6.5-K.2/genesis-anchor.bin,bytes=52,magic=R6K2ANC1,version=1,gv=0,root=0x3cf5dad25a4dbe28cee8d474616f578fedc43e83adfc344fe0828e84a747caab
+K2_INSTANCE_AUDIT,T0_NEW_EQ_T1_OLD_ROOT=true,T0_NEW_EQ_T1_OLD_GV=true,T1_OLD_ROOT_EQ_T1_NEW_ROOT=false,T1_OLD_GV=1,T1_NEW_GV=2
+COMPARE_ORDER_AUDIT,source=K.3_FIXED_src/chain.rs,first=global_root,then=global_version,expected_N6_field=root
+K2_UNMODIFIED_EVIDENCE,source=EXTERNAL_PYTHON_PRE_POST_SHA256,all_match=true
+STAGE_BEGIN,scheme=SHARED,stage=params_load,ts_ms=1796002214495
+STAGE_END,scheme=SHARED,stage=params_load,elapsed_ms=5040,peak_ws_mb=44.258,peak_private_mb=34.191,samples=50,avail_commit_gb_end=28.640
+PARAMS,cache=hit,regenerated=false,source=results/R6.5-I/params-k18.bin
+RESOURCE_GATE,label=pre_keygen,private_mb=34.191,avail_commit_gb=28.640,limit_private_mb=8000.0,limit_avail_commit_gb=12.00,pass=true
+WITNESSLESS_KEYGEN_CIRCUIT,source=WITNESS_NONE,no_oracle,no_witness_builder,layout=J3_COMPLETE
+STAGE_BEGIN,scheme=KEYGEN,stage=keygen_vk,ts_ms=1796002219536
+STAGE_END,scheme=KEYGEN,stage=keygen_vk,elapsed_ms=262528,peak_ws_mb=1916.504,peak_private_mb=1910.785,samples=2597,avail_commit_gb_end=29.432
+KEYGEN_RESULT,keygen_vk=1,keygen_pk=0,elapsed_ms=262528,peak_private_mb=1910.785,samples=2597
+CASE_SETUP,case=P0,input=[T0,T1],change=NONE,all_k2_bytes_unmodified=true
+STAGE_BEGIN,scheme=CHAIN,stage=verify_chain_P0,ts_ms=1796002482064
+STAGE_END,scheme=CHAIN,stage=verify_chain_P0,elapsed_ms=5985,peak_ws_mb=93.102,peak_private_mb=83.320,samples=60,avail_commit_gb_end=29.424
+CASE=P0, expected=OK(final_root=0x1aa20a41b11f4a988a585a0dfde383733caa79f81716be955c042e195929f8a2,final_gv=2), actual=OK(final_root=0x1aa20a41b11f4a988a585a0dfde383733caa79f81716be955c042e195929f8a2,final_gv=2), PASS, verify_chain_calls=1,elapsed_ms=5985,peak_private_mb=83.320,samples=60,steps=T0>T1
+CASE_SETUP,case=N6,input=[T0,T1,T1],change=DUPLICATE_STEP,proof_bytes_unmodified=true,instance_bytes_unmodified=true,source=K2_ORIGINAL
+STAGE_BEGIN,scheme=CHAIN,stage=verify_chain_N6,ts_ms=1796002488050
+STAGE_END,scheme=CHAIN,stage=verify_chain_N6,elapsed_ms=9093,peak_ws_mb=93.281,peak_private_mb=84.164,samples=89,avail_commit_gb_end=29.370
+CASE=N6, expected=ContinuityMismatch { index: 2, field: "root" }, actual=ContinuityMismatch { index: 2, field: "root" }, PASS, verify_chain_calls=2,elapsed_ms=9093,peak_private_mb=84.164,samples=89,steps=T0>T1>T1
+CASE_ERROR_DETAIL,case=N6,error=ContinuityMismatch { index: 2, field: "root" },field=Some("root")
+CASE_SETUP,case=N7,input=[T0.proof,T0.instance[0..6]],change=INSTANCE_TRUNCATE,len=6,proof_bytes_unmodified=true,instance_source=K2_MEMORY_COPY
+N7_STAGE_AUDIT,layout_guard_before_proof_verification=true,source=K.3_FIXED_src/chain.rs:204-213
+STAGE_BEGIN,scheme=CHAIN,stage=verify_chain_N7,ts_ms=1796002497143
+STAGE_END,scheme=CHAIN,stage=verify_chain_N7,elapsed_ms=0,peak_ws_mb=44.887,peak_private_mb=34.867,samples=0,avail_commit_gb_end=29.370
+CASE=N7, expected=MalformedInstance { index: 0, len: 6 }, actual=MalformedInstance { index: 0, len: 6 }, PASS, verify_chain_calls=3,elapsed_ms=0,peak_private_mb=34.867,samples=0,steps=T0/instance_len6
+CASE_ERROR_DETAIL,case=N7,error=MalformedInstance { index: 0, len: 6 },field=None
+CALL_COUNT_CHECK,expected_by_actual_execution=3,actual=3,pass=true,policy=RECORDED_NOT_PANIC
+RESULT,decision=GO-K.3.1,pid=35752,p0=true,n6=true,n7=true,executed=3,verify_chain_calls=3,call_count_consistent=true,vk_calls=1,pk_calls=0,create_proof_calls=0,k2_files_written=false,k3_files_written=false

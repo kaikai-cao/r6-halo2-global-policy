@@ -1,0 +1,7 @@
+CASE=P0, expected=OK(final_root=0x1aa20a41b11f4a988a585a0dfde383733caa79f81716be955c042e195929f8a2,final_gv=2), actual=OK(final_root=0x1aa20a41b11f4a988a585a0dfde383733caa79f81716be955c042e195929f8a2,final_gv=2), PASS, verify_chain_calls=1,elapsed_ms=5894,peak_private_mb=83.375,samples=58,steps=T0>T1
+CASE=N1, expected=InvalidProof { index: 0 }, actual=InvalidProof { index: 0 }, PASS, verify_chain_calls=2,elapsed_ms=2956,peak_private_mb=83.355,samples=29,steps=T0/proof+T1/instance
+CASE=N2, expected=InvalidProof { index: 0 }, actual=InvalidProof { index: 0 }, PASS, verify_chain_calls=3,elapsed_ms=2942,peak_private_mb=84.164,samples=29,steps=T0/instance[2]+1
+CASE=N3, expected=InvalidProof { index: 0 }, actual=InvalidProof { index: 0 }, PASS, verify_chain_calls=4,elapsed_ms=181,peak_private_mb=83.312,samples=1,steps=T0/proof[10]^1
+CASE=N4, expected=GenesisMismatch { field: "root" }, actual=GenesisMismatch { field: "root" }, PASS, verify_chain_calls=5,elapsed_ms=3070,peak_private_mb=84.160,samples=31,steps=T0>T1
+CASE=N5, expected=GenesisMismatch { field: "root" }, actual=GenesisMismatch { field: "root" }, PASS, verify_chain_calls=6,elapsed_ms=3200,peak_private_mb=83.660,samples=31,steps=T1>T0
+CASE=N6, expected=ContinuityMismatch { index: 2, field: "version" }, actual=ContinuityMismatch { index: 2, field: "root" }, FAIL, verify_chain_calls=7,elapsed_ms=9592,peak_private_mb=84.121,samples=95,steps=T0>T1>T1

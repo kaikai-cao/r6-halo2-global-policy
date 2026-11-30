@@ -1,0 +1,19 @@
+SOURCE_AUDIT,R6.5-K.3
+AUDIT_TIME_UTC=2026-11-30T01:20:23Z
+BASELINE_BRANCH=r6-5k2-proof-instance-persistence
+BASELINE_COMMIT=83e97e74766b49b64190ce0e1b598a6ebd4fa9fb
+NEW_BRANCH=r6-5k3-adversarial-chain-verifier-regression
+EXPECTED_COMMIT_PARENT=83e97e74766b49b64190ce0e1b598a6ebd4fa9fb
+FROZEN_MAIN=022ef5e1e7325fbf68756c4740b0cd8c8208bc40
+ORIGIN_MAIN=022ef5e1e7325fbf68756c4740b0cd8c8208bc40
+MAIN_CHANGED=false
+ORIGIN_MAIN_CHANGED=false
+PRE_COMMIT_STATUS=ONLY_NEW_K3_PATHS_UNTRACKED
+PRE_COMMIT_STATUS_LINES=?? results/R6.5-K.3/|?? src/bin/r6_5_k3_adversarial/
+PRODUCTION_SOURCE_DIFF_VS_BASELINE=NONE
+MODIFIED_PATHS=src/chain.rs:NO,src/aasmt_circuit.rs:NO,src/model.rs:NO,Cargo.toml:NO,results/R6.5-K.2:NO,reports/R6.5-K.2-proof-instance-persistence.md:NO,params:NO,main:NO
+NEW_PATHS=src/bin/r6_5_k3_adversarial/main.rs,reports/R6.5-K.3-adversarial-chain-verifier.md,results/R6.5-K.3/artifact-hash-verification.txt,results/R6.5-K.3/case-results.txt,results/R6.5-K.3/cargo-check.txt,results/R6.5-K.3/exit-code.txt,results/R6.5-K.3/format-check.txt,results/R6.5-K.3/main.txt,results/R6.5-K.3/params-hash.txt,results/R6.5-K.3/resource-summary.csv,results/R6.5-K.3/sha256.txt,results/R6.5-K.3/source-audit.txt
+FORBIDDEN_CALL_SCAN_NEW_DRIVER=keygen_pk_actual_calls:0|create_proof_actual_calls:0|verify_proof_direct_actual_calls:0|oracle_actual_calls:0|witness_builder_actual_calls:0|mock_verifier_actual_calls:0
+ALLOWED_CALL_SCAN_NEW_DRIVER=keygen_vk_actual_calls:1|without_witnesses_actual_calls:1|verify_chain_actual_calls:7
+SCAN_METHOD=git_status_plus_source_review_plus_Grep_pattern_scan
+NOTE=exit_code_101_came_from_driver_end_assert_after_N6_fail_stopped_N7;_raw_main_txt_preserved_unchanged

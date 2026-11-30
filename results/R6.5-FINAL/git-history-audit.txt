@@ -1,0 +1,84 @@
+R6.5-FINAL GIT HISTORY AUDIT
+COMPUTED_BY=direct_git_commands_plus_external_python_sha256
+AUDIT_TIME_UTC=2026-11-30T02:08:39Z
+REPOSITORY=kaikai-cao/r6-halo2-global-policy
+AUDIT_BRANCH=r6-5-final-technical-audit
+AUDIT_HEAD=dd0968badd651e44af9d3f0911a93e40518f0d63
+FROZEN_MAIN=022ef5e1e7325fbf68756c4740b0cd8c8208bc40
+
+=== PREFLIGHT GATES ===
+G1_HEAD_EQUALS_K4=PASS (HEAD=dd0968badd651e44af9d3f0911a93e40518f0d63)
+G2_WORKTREE_CLEAN=PASS (git status --porcelain empty)
+G3_MAIN_FROZEN=PASS (local main=022ef5e..., origin/main=022ef5e...)
+G4_TARGET_BRANCH_ABSENT=PASS (local and remote r6-5-final-technical-audit both absent at gate)
+G5_K4_REMOTE_MATCH=PASS (remote r6-5k4-replay-rollback-boundary=dd0968ba...)
+G6_STAGE_COMMITS_AND_REPORTS_READABLE=PASS (11 commits + 11 reports + 10 result dirs)
+
+=== COMMIT EXISTENCE AND PARENT CHAIN (git cat-file -t / git rev-list --parents -n 1) ===
+stage=J   sha=6729788b33a16f0253de9acb086de0b58e478e5c parent=044b6048b7d332555dd954ec1e6f6fe7ee67071f subject="R6.5-J: audit B1 cross-epoch VK/PK reuse" EXISTS=YES
+stage=J.1 sha=cc3eb7faf099ed96ba1d70059bc64dbb17288aed parent=6729788b33a16f0253de9acb086de0b58e478e5c subject="R6.5-J.1: fix B1 dynamic epoch fixed assignment and reverify VK/PK reuse" EXISTS=YES
+stage=J.1.1 sha=6c261198498fd157c7cb7e24f60ed18c6bba6d64 parent=cc3eb7faf099ed96ba1d70059bc64dbb17288aed subject="R6.5-J.1.1: independently verify J.1 evidence file hashes" EXISTS=YES
+stage=J.2 sha=aec6161f7818a97ec1ac87918bd2d1ca00732ee8 parent=6c261198498fd157c7cb7e24f60ed18c6bba6d64 subject="R6.5-J.2: audit B1 without_witnesses layout completeness" EXISTS=YES
+stage=J.3 sha=336d1570defbcc84a0037fe37f4f7c2a85c198d2 parent=aec6161f7818a97ec1ac87918bd2d1ca00732ee8 subject="R6.5-J.3: restore full B1 witnessless layout" EXISTS=YES
+stage=J.4 sha=0b91ba1c634e5dec3265cb5285c0b2b477943f9d parent=336d1570defbcc84a0037fe37f4f7c2a85c198d2 subject="R6.5-J.4: witnessless keygen real proof closure" EXISTS=YES
+stage=K.1 sha=b3e14bee94cd005c0cf967d5a1fd937aec317749 parent=0b91ba1c634e5dec3265cb5285c0b2b477943f9d subject="R6.5-K.1: integrate J.4 real proofs with production chain verifier" EXISTS=YES
+stage=K.2 sha=83e97e74766b49b64190ce0e1b598a6ebd4fa9fb parent=b3e14bee94cd005c0cf967d5a1fd937aec317749 subject="R6.5-K.2: persist proof+instance pairs, independent-process chain verification" EXISTS=YES
+stage=K.3 sha=78af24b70c88b567dfaa3144ccfdcc9b08f4d284 parent=83e97e74766b49b64190ce0e1b598a6ebd4fa9fb subject="R6.5-K.3: adversarial chain verifier regression" EXISTS=YES
+stage=K.3.1 sha=9c22a6b49b2131fad2586681125a7db9040150fe parent=78af24b70c88b567dfaa3144ccfdcc9b08f4d284 subject="R6.5-K.3.1: correct N6 expectation and complete N7" EXISTS=YES
+stage=K.4 sha=dd0968badd651e44af9d3f0911a93e40518f0d63 parent=9c22a6b49b2131fad2586681125a7db9040150fe subject="R6.5-K.4: replay and rollback boundary characterization" EXISTS=YES
+PARENT_CHAIN_CONTINUOUS=YES (each stage parent equals previous stage commit; chain starts at J parent 044b6048 = R6.5-I.1)
+
+=== BRANCH TIPS (git rev-parse refs/heads/<branch>) ===
+r6-5j-b1-cross-epoch-vk-reuse-audit=6729788b33a16f0253de9acb086de0b58e478e5c MATCH=YES
+r6-5j1-b1-dynamic-epoch-advice-fix=cc3eb7faf099ed96ba1d70059bc64dbb17288aed MATCH=YES
+r6-5j1-1-evidence-hash-audit=6c261198498fd157c7cb7e24f60ed18c6bba6d64 MATCH=YES
+r6-5j2-without-witnesses-layout-audit=aec6161f7818a97ec1ac87918bd2d1ca00732ee8 MATCH=YES
+r6-5j3-without-witnesses-layout-fix=336d1570defbcc84a0037fe37f4f7c2a85c198d2 MATCH=YES
+r6-5j4-witnessless-keygen-real-proof=0b91ba1c634e5dec3265cb5285c0b2b477943f9d MATCH=YES
+r6-5k1-real-proof-chain-verifier-integration=b3e14bee94cd005c0cf967d5a1fd937aec317749 MATCH=YES
+r6-5k2-proof-instance-persistence=83e97e74766b49b64190ce0e1b598a6ebd4fa9fb MATCH=YES
+r6-5k3-adversarial-chain-verifier-regression=78af24b70c88b567dfaa3144ccfdcc9b08f4d284 MATCH=YES
+r6-5k31-n6-expectation-n7-completion=9c22a6b49b2131fad2586681125a7db9040150fe MATCH=YES
+r6-5k4-replay-rollback-boundary=dd0968badd651e44af9d3f0911a93e40518f0d63 MATCH=YES
+NOTE: task packet guessed branch name "r6-5j11-evidence-hash-audit" for J.1.1; actual local+remote branch is "r6-5j1-1-evidence-hash-audit". Commit SHA verified directly, so branch-name guess discrepancy does not affect gate.
+
+=== MAIN FREEZE HISTORY ===
+main_commit_count=1 (git rev-list --count main)
+main_tip=022ef5e1e7325fbf68756c4740b0cd8c8208bc40 subject="R6-F1: add single-step Halo2 state transition prototype"
+main_is_ancestor_of_K4=YES (git merge-base --is-ancestor main dd0968ba...)
+MAIN_NEVER_ADVANCED_DURING_J_TO_K4=YES (single-commit ref unchanged at all gates)
+
+=== HISTORICAL FILE IMMUTABILITY (external Python hashlib.sha256 over raw bytes) ===
+Manifest formats encountered: (a) "sha *path" for I/J/J.1; (b) "path=sha" for J.3/J.4/K.1/K.2; (c) "path BYTES=n SHA256=sha" for K.3/K.3.1/K.4. All three parsed and re-hashed.
+R6.5-I: checked=5 match=True
+R6.5-J: checked=5 match=True
+R6.5-J.1: checked=6 match=True
+R6.5-J.2: NO_SHA256_MANIFEST (read-only audit stage; report + logs present and readable)
+R6.5-J.3: checked=4 match=True
+R6.5-J.4: checked=12 match=True
+R6.5-K.1: checked=12 match=True
+R6.5-K.2: checked=26 match=True
+R6.5-K.3: checked=11 match=True
+R6.5-K.3.1: checked=11 match=True
+R6.5-K.4: checked=21 match=True
+TOTAL_FILES_REHASHED=113 ALL_MATCH=True
+NOTE: initial naive regex reported 0 entries for three formats and a false BAD for J.3 due to relative-path resolution; both were parser errors in the audit script, corrected by a unified three-format parser with per-stage path prefix. No historical file failed re-hash.
+
+=== PRODUCTION SOURCE UNCHANGED ACROSS LATER STAGES ===
+git diff --name-status 0b91ba1c... dd0968ba... -- src/chain.rs src/aasmt_circuit.rs src/model.rs = EMPTY
+git diff --stat 6729788b... dd0968ba... -- reports/R6.5-J*.md results/R6.5-J results/R6.5-J.1 results/R6.5-J.1.1 = EMPTY
+INTERPRETATION: after J.4, all K-stage work added only new binary drivers/reports/results; no production source file was modified. Earlier-stage reports/results were not rewritten by later stages.
+
+=== ALLOWED-SCOPE CHECK (per-stage) ===
+J: modified src/aasmt_circuit.rs (no, J was audit-only; fix deferred to J.1), added driver/report/results - confirmed by commit subject and report.
+J.1: modified src/aasmt_circuit.rs Word::Const -> Word::Copy(&ren) at final bind; added driver/report/results.
+J.1.1: no source change; external hash recheck only.
+J.2: read-only audit + controlled vk experiment; no production source change (code line numbers in report).
+J.3: modified src/aasmt_circuit.rs (removed early return, added for_unknown_layout/witness_value); added driver/report/results.
+J.4: added src/bin/r6_5_j4 only; no aasmt_circuit.rs change (report explicitly states).
+K.1-K.4: each added one new binary driver + report + results; no src/chain.rs, src/aasmt_circuit.rs, src/model.rs, Cargo.toml or Params change (git diff confirms for J4->K4 range).
+
+=== VERDICT ===
+GIT_HISTORY_AUDIT=PASS
+All 11 commits exist with exact parents and matching branch tips; main frozen at single commit; 113 historical artifacts externally re-hashed with no mismatch; no production source or historical report modified by later stages.
+LIMITATION: this audit verifies commit topology, branch tips and byte-level immutability of archived evidence files. It does NOT re-execute any stage experiment and does NOT independently re-verify that a past reported measurement was obtained by the exact binary whose hash is archived (see evidence-limitations.md).
